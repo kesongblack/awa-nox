@@ -45,6 +45,7 @@ def fake_stream(msgs, model, temp=0.5):
         yield piece
 server.call_ollama_stream = fake_stream
 
+_s = files.load_settings(); _s["shared_history"] = False; files.save_settings(_s)    # the first checks are for Talk with its OWN history (the setting turned off)
 events = list(server.talk_stream("what should I do first?"))
 sent = [e["sentence"] for e in events if "sentence" in e]
 check("sentences come out one by one", sent == ["Do the invoices first.", "They are overdue.", "Then breathe.", "Done"])
@@ -106,5 +107,23 @@ if True:
 # --- a new voice conversation is saved as its own thread, apart from the typed chat
 saved = server.quick_clear(server.TALK_DIR())
 check("clearing Talk saves it as a Talk thread and empties the Talk history", saved and server.quick_history(40, server.TALK_DIR()) == [] and (server.TALK_DIR() / "threads" / (saved + ".jsonl")).exists())
+
+# --- one shared history (the default): typing and talking are one conversation, voice messages are marked
+_s["shared_history"] = True; files.save_settings(_s)
+check("shared history is the default setting when not set", (lambda d: (d.pop("shared_history", None), files.save_settings(d), files.load_settings().get("shared_history", True))[2])(files.load_settings()) is True)
+check("with it on, Talk uses the typed chat's folder", server.TALK_DIR() == server.QUICK_DIR())
+server.quick_clear(server.QUICK_DIR())
+server.call_ollama = lambda msgs, model=None, temp=0.5: "Typed answer."
+server.ask_quick("typed question")
+seen.clear()
+list(server.talk_stream("spoken question"))
+h = server.quick_history(40)
+check("typed and spoken turns are one history in order", [m["content"] for m in h][:3] == ["typed question", "Typed answer.", "spoken question"] and len(h) == 4)
+check("only the spoken turns are marked as voice", [bool(m.get("voice")) for m in h] == [False, False, True, True])
+check("the voice model call sees the typed turns", any("typed question" in m["content"] for m in seen[-1]))
+st = server.quick_history(40, server.TALK_DIR())
+check("the Talk history reads the same messages", st == h)
+saved = server.quick_clear(server.TALK_DIR())
+check("a new conversation from Talk saves one thread holding both kinds", saved and any(t["id"] == saved and t["count"] == 4 for t in server.quick_threads()) and [bool(m.get("voice")) for m in server.quick_thread(saved)] == [False, False, True, True])
 
 print("\n%d passed, %d failed" % (ok, fail)); sys.exit(1 if fail else 0)

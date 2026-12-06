@@ -421,7 +421,11 @@ def ask_hermes(topic, text, model=None, conv=None, llm=None):
 
 # ---- Quick chat: the floating button. No topic needed; local model only (never the cloud); its own history file. ----
 QUICK_DIR = lambda: DATA / "quick"
-TALK_DIR = lambda: DATA / "quick" / "talk"     # voice conversations (the Talk screen) keep their own history, apart from the typed quick chat
+def TALK_DIR():
+    """Voice conversations (the Talk screen) use the SAME history as the typed quick chat (setting shared_history, on by default), so one conversation
+    carries across typing and talking; messages spoken by voice are marked. Off: Talk keeps its own history, apart from the typed chat."""
+    return QUICK_DIR() if files.load_settings().get("shared_history", True) else DATA / "quick" / "talk"
+
 
 
 def quick_history(n=40, d=None):
@@ -432,7 +436,7 @@ def quick_history(n=40, d=None):
     for l in p.read_text(encoding="utf-8").splitlines():
         try:
             m = json.loads(l)
-            out.append(dict({"role": m["role"], "content": m["content"], "ts": m.get("ts", "")}, **({"card": True} if m.get("card") else {})))
+            out.append(dict({"role": m["role"], "content": m["content"], "ts": m.get("ts", "")}, **({"card": True} if m.get("card") else {}), **({"voice": True} if m.get("voice") else {})))
         except (ValueError, KeyError):
             pass
     return out[-n:]
@@ -866,7 +870,7 @@ def talk_stream(text, model=None):
     TALK_DIR().mkdir(parents=True, exist_ok=True)
     def add(role, content):
         with (TALK_DIR() / "chat.jsonl").open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"role": role, "content": content, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"role": role, "content": content, "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "voice": True}, ensure_ascii=False) + "\n")
     add("user", text)
     spoken, finished, first_ms = [], False, None
     def prep(s):
@@ -936,7 +940,7 @@ def _read_jsonl(p):
     for l in p.read_text(encoding="utf-8").splitlines():
         try:
             m = json.loads(l)
-            out.append({"role": m["role"], "content": m["content"], "ts": m.get("ts", "")})
+            out.append(dict({"role": m["role"], "content": m["content"], "ts": m.get("ts", "")}, **({"voice": True} if m.get("voice") else {})))
         except (ValueError, KeyError):
             pass
     return out
@@ -1754,7 +1758,9 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/talk/history":
             return self.send_json({"messages": quick_history(40, TALK_DIR())})
         if path == "/api/talk/threads":      # saved voice conversations
-            return self.send_json({"threads": quick_threads(TALK_DIR())})
+            if TALK_DIR() == QUICK_DIR():     # one shared history: the typed list already holds the voice conversations
+                return self.send_json({"threads": [], "shared": True})
+            return self.send_json({"threads": quick_threads(TALK_DIR()), "shared": False})
         if path == "/api/talk/thread":
             from urllib.parse import urlparse, parse_qs
             try:
