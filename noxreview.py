@@ -167,7 +167,10 @@ def _jl(p):
 def _conversations(srv):
     """[(where, spoken, [messages])] for the Nox chat, Talk (current and saved) and every topic's chats."""
     convs = []
-    for d, where, spoken in ((srv.QUICK_DIR(), "Nox chat", False), (srv.TALK_DIR(), "Talk", True)):
+    dirs = [(srv.QUICK_DIR(), "Nox chat", False)]
+    if srv.TALK_DIR() != srv.QUICK_DIR():      # one shared history: read it once; spoken messages are marked voice
+        dirs.append((srv.TALK_DIR(), "Talk", True))
+    for d, where, spoken in dirs:
         for p in [d / "chat.jsonl"] + (sorted((d / "threads").glob("*.jsonl")) if (d / "threads").exists() else []):
             convs.append((where, spoken, _jl(p)))
     try:
@@ -189,10 +192,11 @@ def _clip(s, n):
 def gather(srv, since):
     """User messages from `since` on that look like a correction, with Nox's reply before and after. Newest first."""
     pool = []
-    for where, spoken, msgs in _conversations(srv):
+    for where, conv_spoken, msgs in _conversations(srv):
         for i, m in enumerate(msgs):
             if m.get("role") != "user" or str(m.get("ts", "")) < since:
                 continue
+            spoken = bool(conv_spoken or m.get("voice"))
             c = str(m.get("content") or "")
             if not 4 <= len(c) <= 1500:
                 continue
@@ -200,7 +204,7 @@ def gather(srv, since):
             after = next((str(x.get("content") or "") for x in msgs[i + 1:i + 2] if x.get("role") == "assistant"), "")
             misheard = spoken and bool(NOT_UNDERSTOOD.search(after))
             if noxrules.SIGNAL.search(c) or EXTRA_SIGNAL.search(c) or misheard:
-                pool.append({"ts": str(m.get("ts", "")), "where": where, "spoken": spoken, "misheard": misheard,
+                pool.append({"ts": str(m.get("ts", "")), "where": ("Talk" if spoken and where == "Nox chat" else where), "spoken": spoken, "misheard": misheard,
                              "user": _clip(c, 400), "before": _clip(before, 220), "after": _clip(after, 160)})
     pool.sort(key=lambda x: x["ts"], reverse=True)
     return pool[:MAX_SNIPS]

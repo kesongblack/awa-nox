@@ -8,7 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 work = Path(tempfile.mkdtemp(prefix="awa-reviewtest-", dir=str(Path.home())))
 os.environ["AWA_DATA"] = str(work / "data")
-import server, noxrules, noxreview   # noqa: E402
+import server, files, noxrules, noxreview   # noqa: E402
+_st = files.load_settings(); _st["shared_history"] = False; files.save_settings(_st)    # the main checks use Talk with its own history (legacy mode)
 
 ok = fail = 0
 
@@ -172,6 +173,21 @@ reply["v"] = "[]"
 n1 = len(sent)
 re_ = noxreview.review(me, "now")
 check("no chats: no model call, nothing invented", re_["ok"] and re_["looked"] == 0 and re_["added"] == 0 and len(sent) == n1)
+
+# ---- one shared history: spoken messages are marked voice and are read once ----
+_st["shared_history"] = True; files.save_settings(_st)
+shutil.rmtree(server.QUICK_DIR(), ignore_errors=True)
+write(server.QUICK_DIR() / "chat.jsonl", [
+    {"role": "user", "content": "remind me book us at 8", "ts": ts(3), "voice": True},
+    {"role": "assistant", "content": "I'm not sure what you mean by book us. Could you clarify?", "ts": ts(3)},
+    {"role": "user", "content": "I said bukas, tomorrow", "ts": ts(3), "voice": True},
+    {"role": "user", "content": "no, you got that wrong, never do that again", "ts": ts(2)},
+])
+g2 = noxreview.gather(me, since)
+check("shared: each message is read once", len([s for s in g2 if s["user"].startswith("I said bukas")]) == 1)
+check("shared: a voice message is marked spoken and as Talk", any(s["user"].startswith("I said bukas") and s["spoken"] and s["where"] == "Talk" for s in g2))
+check("shared: a typed message is not marked spoken", all(not s["spoken"] for s in g2 if s["user"].startswith("no, you got that wrong")) and any(s["user"].startswith("no, you got that wrong") for s in g2))
+check("shared: a spoken line Nox didn't understand is still misheard", any(s["user"].startswith("remind me book us") and s["misheard"] for s in g2))
 
 shutil.rmtree(work, ignore_errors=True)
 print("%d passed, %d failed" % (ok, fail))
