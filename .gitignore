@@ -1,0 +1,21 @@
+# build output / caches
+__pycache__/
+*.pyc
+dist/
+ui/dist/
+node_modules/
+ui/node_modules/
+.stt-python-venv/
+# big local assets
+models/
+cuda-libs/
+diar/
+# secrets and local data (never commit)
+auth.json
+auth.json.bak
+*.env
+.env*
+onlyoffice.json
+*.pem
+*.key
+AWA-data/

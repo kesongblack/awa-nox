@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f3a5f" media="(prefers-color-scheme: dark)">
+<script>
+// Apply a forced light/dark choice before anything paints (the loading screen and status bar follow it too).
+try { var t = localStorage.getItem("awa.theme"); if (t === "light" || t === "dark") { document.documentElement.setAttribute("data-theme", t);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.setAttribute("content", t === "light" ? "#ffffff" : "#1b222b"); }); } } catch (e) {}
+</script>
+<meta name="apple-mobile-web-app-title" content="Nox">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Nox: AI Work Assistant</title>
+<style>
+/* Loading screen: shown until the app starts (the app replaces #app). Inline, so it needs no download. */
+#boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  background:radial-gradient(120% 80% at 50% 35%,#2a4c78 0%,#1f3a5f 45%,#14263f 100%);color:#e8edf3;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;padding:24px;
+  padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+#boot .owl{width:112px;height:112px;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35));animation:boot-float 3s ease-in-out infinite}
+#boot .eye{transform-box:fill-box;transform-origin:center;animation:boot-blink 4s infinite}
+#boot h1{margin:6px 0 0;font-size:30px;font-weight:650;letter-spacing:.5px}
+#boot .sub{margin:-8px 0 0;font-size:14px;color:#a9bcd3;letter-spacing:.3px}
+#boot .bar{width:160px;height:3px;border-radius:3px;background:rgba(232,237,243,.15);overflow:hidden;margin-top:18px}
+#boot .bar i{display:block;width:40%;height:100%;border-radius:3px;background:#7fa7d9;animation:boot-slide 1.3s ease-in-out infinite}
+#boot .msg{min-height:20px;font-size:13px;color:#a9bcd3;max-width:320px;word-break:break-word}
+#boot button{font:inherit;font-size:15px;padding:11px 28px;border-radius:999px;border:0;background:#7fa7d9;color:#14263f;font-weight:600;margin-top:6px}
+#boot.failed .bar{display:none}
+@keyframes boot-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes boot-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes boot-slide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+/* Light mode loading screen: soft and pale instead of navy (dark mode above is unchanged). */
+:root[data-theme=light] #boot{background:radial-gradient(120% 80% at 50% 35%,#ffffff 0%,#f2f6fb 50%,#e4ecf6 100%);color:#26323f}
+:root[data-theme=light] #boot .owl{filter:drop-shadow(0 10px 22px rgba(58,110,168,.25))}
+:root[data-theme=light] #boot .owl rect{fill:#4f7fb8;stroke:rgba(255,255,255,.6)}
+:root[data-theme=light] #boot .sub,:root[data-theme=light] #boot .msg{color:#6b7787}
+:root[data-theme=light] #boot .bar{background:rgba(58,110,168,.15)}
+:root[data-theme=light] #boot .bar i,:root[data-theme=light] #boot button{background:#3a6ea8;color:#fff}
+@media(prefers-color-scheme:light){
+:root:not([data-theme=dark]) #boot{background:radial-gradient(120% 80% at 50% 35%,#ffffff 0%,#f2f6fb 50%,#e4ecf6 100%);color:#26323f}
+:root:not([data-theme=dark]) #boot .owl{filter:drop-shadow(0 10px 22px rgba(58,110,168,.25))}
+:root:not([data-theme=dark]) #boot .owl rect{fill:#4f7fb8;stroke:rgba(255,255,255,.6)}
+:root:not([data-theme=dark]) #boot .sub,:root:not([data-theme=dark]) #boot .msg{color:#6b7787}
+:root:not([data-theme=dark]) #boot .bar{background:rgba(58,110,168,.15)}
+:root:not([data-theme=dark]) #boot .bar i,:root:not([data-theme=dark]) #boot button{background:#3a6ea8;color:#fff}}
+@media(prefers-reduced-motion:reduce){#boot .owl,#boot .eye,#boot .bar i{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"><div id="boot" role="status">
+  <svg class="owl" viewBox="0 0 512 512" aria-hidden="true">
+    <rect width="512" height="512" rx="112" fill="#1f3a5f" stroke="rgba(127,167,217,.35)" stroke-width="6"/>
+    <g transform="translate(80 76) scale(11)">
+      <path fill="#e8edf3" d="M5.5 3.5l5.5 4.2h10l5.5-4.2v11.2c0 7.6-4.6 13.8-10.5 13.8S5.5 22.3 5.5 14.7z"/>
+      <g class="eye"><circle cx="11.5" cy="14" r="4.4" fill="#7fa7d9"/><circle cx="11.5" cy="15.2" r="1.7" fill="#e8edf3"/></g>
+      <g class="eye"><circle cx="20.5" cy="14" r="4.4" fill="#7fa7d9"/><circle cx="20.5" cy="15.2" r="1.7" fill="#e8edf3"/></g>
+      <path fill="#e8edf3" d="M7 13.9a4.5 4.5 0 0 1 9 0z"/>
+      <path fill="#e8edf3" d="M16 13.9a4.5 4.5 0 0 1 9 0z"/>
+      <path fill="#7fa7d9" d="M14.4 18.6h3.2L16 21.6z"/>
+      <path fill="none" stroke="#7fa7d9" stroke-width="1.2" stroke-linecap="round" d="M12.5 25.2l1.2-1.4 1.2 1.4M17.1 25.2l1.2-1.4 1.2 1.4"/>
+    </g>
+  </svg>
+  <h1>Nox</h1>
+  <p class="sub">AI Work Assistant</p>
+  <div class="bar"><i></i></div>
+  <div class="msg" id="boot-msg"></div>
+</div></div>
+<script>
+// On a slow connection the page is never just blank; if the app script fails to load or start,
+// say so and offer a retry instead of a white screen.
+(function () {
+  var slow = setTimeout(function () { var m = document.getElementById("boot-msg"); if (m) m.textContent = "Slow connection, still loading…"; }, 8000);
+  function fail(msg) {
+    var b = document.getElementById("boot"); if (!b || b.className) return;   // the app already started, or already showing the error
+    clearTimeout(slow);
+    b.className = "failed";
+    var m = document.getElementById("boot-msg");
+    m.textContent = "Nox couldn't start" + (msg ? ": " + msg : ".");
+    var btn = document.createElement("button");
+    btn.textContent = "Try again"; btn.onclick = function () { location.reload(); };
+    b.appendChild(btn);
+  }
+  window.addEventListener("error", function (e) { fail(e.message || (e.target && e.target.src ? "could not load the app" : "")); }, true);
+  window.addEventListener("unhandledrejection", function (e) { fail(e.reason && e.reason.message); });
+  setTimeout(function () { fail("still loading after 30 seconds. Check Tailscale is on, then try again."); }, 30000);
+})();
+</script>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

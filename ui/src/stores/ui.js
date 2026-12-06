@@ -1,0 +1,29 @@
+import { defineStore } from "pinia";
+import { ref } from "vue";
+
+// Which pop-up is showing. The save dialog is promise-based: `askSave(...)` resolves when the user answers.
+export const useUi = defineStore("ui", () => {
+  const save = ref(null);        // { x, needMode, resolve }
+  const picker = ref(null);      // { onPick }
+  const history = ref(null);     // { topic }
+  const google = ref(false);     // the Google Drive / Docs / Sheets / Calendar dialog
+  const github = ref(null);      // { onPick } while the "get a repository from GitHub" dialog is open
+  const jobEdit = ref(null);     // { job } while the scheduled-job form is open (job: null = a new one)
+  const meeting = ref(false);    // meeting recording / upload dialog
+  const claude = ref(null);      // { repo } approval dialog for sending a repository question to Claude Code
+  const cloudPreview = ref(null); // { pv, resolve }: the cloud gate's preview-and-approve dialog
+
+  // Shows exactly what would leave; resolves true only if the user approves it.
+  function askCloud(pv) { return new Promise(resolve => { cloudPreview.value = { pv, resolve }; }); }
+  function answerCloud(ok) { const c = cloudPreview.value; cloudPreview.value = null; if (c) c.resolve(!!ok); }
+
+  function askSave(x, needMode) {
+    return new Promise(resolve => { save.value = { x, needMode, resolve }; });
+  }
+  function answerSave(v) { const s = save.value; save.value = null; if (s) s.resolve(v); }
+  function openPicker(onPick, mode) { picker.value = { onPick, mode: mode || "file" }; }   // mode "dir": choose a folder
+  function openHistory(topic) { history.value = { topic }; }
+  function openGitHub(onPick) { github.value = { onPick }; }
+
+  return { save, picker, history, github, google, openGitHub, jobEdit, meeting, claude, cloudPreview, askCloud, answerCloud, askSave, answerSave, openPicker, openHistory };
+});
