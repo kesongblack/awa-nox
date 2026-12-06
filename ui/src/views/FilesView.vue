@@ -5,11 +5,13 @@ import { registerBack } from "../lib/backnav";
 import RowMenu from "../components/RowMenu.vue";
 import { api } from "../api";
 import { useApp } from "../stores/app";
+import { useUi } from "../stores/ui";
 import { remember } from "../lib/viewcache";
 
 // Files: one drop folder on the laptop (C:\Users\...\AWA-Drop). Upload, browse, make folders, rename, move, download.
 // Nothing outside that folder can be reached. Deleting moves a file to a hidden trash folder inside it.
 const app = useApp();
+const ui = useUi();
 const d = remember("files", ref(null), v => !v.path), err = ref(""), busy = ref(false), msg = ref("");
 const picker = ref(null), over = ref(false);
 const moving = ref(null);        // the item being moved: pick a folder for it
@@ -78,6 +80,7 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
       <div class="flex gap-2" style="margin:8px 0">
         <label class="pri filebtn">⬆ Upload<input type="file" multiple hidden @change="onPick" /></label>
         <button @click="newFolder">＋ New folder</button>
+        <button title="Record a meeting or upload a recording; it is transcribed on this laptop and the minutes can follow" @click="ui.meeting = true">🎙 Meeting</button>
       </div>
       <div v-if="busy" class="meta">Uploading…</div>
       <div v-if="msg" class="meta">✅ {{ msg }}</div>

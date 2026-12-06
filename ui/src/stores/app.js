@@ -12,7 +12,12 @@ export const useApp = defineStore("app", () => {
   const trash = ref([]);
   function setTopics(list) { topics.value = list.filter(t => !t.archived); archivedTopics.value = list.filter(t => t.archived); }
   const status = ref([]), priority = ref([]), kind = ref([]);
-  const tab = ref("today");               // today | tracker | chat | files | docs | settings | search
+  // TEMPORARY layout switch (per device): "classic" = the four tabs (Today, Tracker, Chat, Files); "nox" = Nox's chat is the home screen and everything else
+  // is in the menu. Kept only while the two are being compared; the one that is not chosen will be removed afterwards.
+  const layout = ref(localStorage.getItem("awa.layout") === "nox" ? "nox" : "classic");
+  const topTab = () => layout.value === "nox" ? "home" : "today";   // the screen "back" ends on
+  function setLayout(v) { layout.value = v === "nox" ? "nox" : "classic"; localStorage.setItem("awa.layout", layout.value); docOpen.value = null; docMode.value = null; editor.value = null; tab.value = topTab(); settingsBack.value = topTab(); }
+  const tab = ref(layout.value === "nox" ? "home" : "today");               // home (Nox layout) | today | tracker | chat | files | docs | settings | search
   const searchQ = ref("");               // what was last searched for (kept so "Back" from a result returns to the same results)
   const chatTopic = ref(null);
   const fStatus = ref(""), fPri = ref(""), fKind = ref("");
@@ -28,7 +33,7 @@ export const useApp = defineStore("app", () => {
   const editOnOpen = ref(false);         // open the next document straight into "Edit text" (used right after a transcript is ready)
   const docMode = ref(null);             // { kind: "review", ... } while reviewing a change from the document screen
   const docBack = ref("chat");
-  const settingsBack = ref("today");
+  const settingsBack = ref(layout.value === "nox" ? "home" : "today");
   const settingsPage = ref("");          // "" = the Settings home list; otherwise one category page (see SettingsView PAGES)
   const cloudOn = ref(false);            // the Cloud switch: off = Local (default), on = every send is previewed and approved first
   const claudeStatus = ref(null);
@@ -43,9 +48,9 @@ export const useApp = defineStore("app", () => {
   try {
     const s = JSON.parse(sessionStorage.getItem(NAV_KEY) || "null");
     if (s) {
-      if (["today", "tracker", "chat", "files", "docs", "settings", "search"].includes(s.tab)) tab.value = s.tab;
+      if (["today", "tracker", "chat", "files", "docs", "settings", "search", "home"].includes(s.tab) && (s.tab !== "home" || layout.value === "nox") && (s.tab !== "today" || layout.value === "classic")) tab.value = s.tab;
       chatTopic.value = s.chatTopic || null; docOpen.value = s.docOpen || null; docBack.value = s.docBack || "chat";
-      settingsBack.value = s.settingsBack || "today"; settingsPage.value = s.settingsPage || ""; searchQ.value = s.searchQ || ""; open.value = s.open || {};
+      settingsBack.value = s.settingsBack || topTab(); settingsPage.value = s.settingsPage || ""; searchQ.value = s.searchQ || ""; open.value = s.open || {};
     }
   } catch (e) { /* a bad saved value just means starting at Today */ }
   watch([tab, chatTopic, docOpen, docBack, settingsBack, settingsPage, searchQ, open], () => {
@@ -69,13 +74,13 @@ export const useApp = defineStore("app", () => {
 
   const lit = computed(() => (tab.value === "editor" || tab.value === "drawio") ? (editor.value && editor.value.back) || "chat" : tab.value === "docs" ? docBack.value || "chat"
     : tab.value === "settings" ? (settingsBack.value === "docs" ? "chat" : settingsBack.value) : tab.value);
-  const title = computed(() => ({ today: "Today", tracker: "Tracker", docs: "Document", chat: "Chat", files: "Files", editor: "Editor", drawio: "Drawing", settings: "Settings", search: "Search" })[tab.value]);
+  const title = computed(() => ({ home: "Nox", today: "Today", tracker: "Tracker", docs: "Document", chat: layout.value === "nox" ? "History" : "Chat", files: "Files", editor: "Editor", drawio: "Drawing", settings: "Settings", search: "Search" })[tab.value]);
 
   function setTab(t) { tab.value = t; }
   function goTab(t) { docOpen.value = null; docMode.value = null; tab.value = t; }
   // openSettings("nox") opens straight on a category page (deep link); with no page it opens the Settings home list.
   function openSettings(page) { settingsBack.value = tab.value === "settings" ? settingsBack.value || "tracker" : tab.value; settingsPage.value = typeof page === "string" ? page : ""; tab.value = "settings"; }
-  function leaveSettings() { tab.value = settingsBack.value === "docs" ? "chat" : settingsBack.value || "today"; }
+  function leaveSettings() { tab.value = settingsBack.value === "docs" ? "chat" : settingsBack.value || topTab(); }
   function openDocFromTask(topic, name, back) { docBack.value = back || "tracker"; docOpen.value = { topic, name: String(name).replace(/\.md$/i, "") }; docMode.value = null; tab.value = "docs"; }
   function openDocFromChat(topic, name) { docBack.value = "chat"; docOpen.value = { topic, name }; docMode.value = null; tab.value = "docs"; }
   function openFile(path, back) { docBack.value = back || "chat"; docOpen.value = { path }; docMode.value = null; tab.value = "docs"; }
@@ -85,7 +90,7 @@ export const useApp = defineStore("app", () => {
   const trail = [];                       // the main screens visited before this one
   let goingBack = false;
   watch(tab, (n, o) => {
-    if (goingBack || !o || o === n || !["today", "tracker", "chat", "files", "search"].includes(o)) return;
+    if (goingBack || !o || o === n || !["home", "today", "tracker", "chat", "files", "search"].includes(o)) return;
     trail.push(o); if (trail.length > 12) trail.shift();
   });
   function navBack() {
@@ -100,7 +105,7 @@ export const useApp = defineStore("app", () => {
     goingBack = true;
     try {
       while (trail.length) { const p = trail.pop(); if (p !== t) { tab.value = p; return true; } }
-      if (t !== "today") { tab.value = "today"; return true; }
+      if (t !== topTab()) { tab.value = topTab(); return true; }
     } finally { Promise.resolve().then(() => { goingBack = false; }); }
     return false;
   }
@@ -134,7 +139,7 @@ export const useApp = defineStore("app", () => {
     try { setTopics((await api("/api/topic/label", { name, label })).topics); } catch (e) { notify(e.message); }
   }
 
-  return { topics, archivedTopics, trash, setTopics, status, priority, kind, tab, chatTopic, fStatus, fPri, fKind, hideDone, open, settings, models, cloud, model, docOpen, docMode, docBack, settingsBack, settingsPage, cloudOn, claudeStatus, checkClaude, setTopicLabel, voice, voiceMode, loadVoice, setVoiceMode, locked, pinSet, checkAuth, idleMinutes, idleChoices, hasPasskey, passkeyReady, searchQ,
+  return { topics, archivedTopics, trash, setTopics, status, priority, kind, tab, chatTopic, fStatus, fPri, fKind, hideDone, open, settings, models, cloud, model, layout, setLayout, docOpen, docMode, docBack, settingsBack, settingsPage, cloudOn, claudeStatus, checkClaude, setTopicLabel, voice, voiceMode, loadVoice, setVoiceMode, locked, pinSet, checkAuth, idleMinutes, idleChoices, hasPasskey, passkeyReady, searchQ,
     navBack, editor, openEditor, leaveEditor, editOnOpen, lit, title, load, runTopics, setTab, goTab, openSettings, leaveSettings, openDocFromTask, openDocFromChat, openFile, leaveDoc,
     ensureModels, pickModel, loadSettings };
 });

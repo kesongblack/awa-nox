@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useApp } from "./stores/app";
 import TodayView from "./views/TodayView.vue";
 import TrackerView from "./views/TrackerView.vue";
@@ -30,6 +30,9 @@ import { toast } from "./lib/dialogs";
 const app = useApp();
 const ui = useUi();
 const meet = useMeet();
+const menuOpen = ref(false);          // the burger menu (Nox-first layout)
+const go = t => { menuOpen.value = false; app.goTab(t); };
+const goSettings = () => { menuOpen.value = false; app.openSettings(); };
 const lockNow = async () => {   // sign this device out: the lock screen asks for the PIN again
   await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
   if (meet.busy()) { app.locked = true; return; }   // a recording or transcription is running: lock the screen WITHOUT reloading, so it keeps going
@@ -47,6 +50,7 @@ let lockTimer = null;
 const onLocked = () => { app.locked = true; };
 // Back closes the open pop-up first (the same ones the X or Cancel would close).
 const unBack = registerBack(5, () => {
+  if (menuOpen.value) { menuOpen.value = false; return true; }
   if (ui.save) { ui.answerSave(null); return true; }
   if (ui.cloudPreview) { ui.answerCloud(false); return true; }
   for (const k of ["picker", "github", "history", "jobEdit", "claude"]) if (ui[k]) { ui[k] = null; return true; }
@@ -72,6 +76,7 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
     <button class="hbtn" title="Refresh" aria-label="Refresh the app" @click="reload">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
     </button>
+    <template v-if="app.layout === 'classic'">
     <button class="hbtn" title="Search" aria-label="Search everything" @click="app.goTab('search')">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
     </button>
@@ -81,10 +86,29 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
     <button v-if="app.pinSet" class="hbtn" title="Lock the app" aria-label="Lock the app" @click="lockNow">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
     </button>
+    </template>
+    <button v-else class="hbtn" title="Menu" aria-label="Menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+    </button>
   </header>
 
+  <template v-if="!app.locked && app.layout === 'nox' && menuOpen">
+    <div class="menudim" @click="menuOpen = false"></div>
+    <div class="appmenu" role="menu">
+      <button role="menuitem" @click="go('home')">Nox</button>
+      <button role="menuitem" @click="go('tracker')">Tracker</button>
+      <button role="menuitem" @click="go('chat')">History</button>
+      <button role="menuitem" @click="go('files')">Files</button>
+      <hr />
+      <button role="menuitem" @click="go('search')">Search</button>
+      <button role="menuitem" @click="goSettings">Settings</button>
+      <button v-if="app.pinSet" role="menuitem" @click="menuOpen = false; lockNow()">Lock</button>
+    </div>
+  </template>
+
   <main v-if="!app.locked" :class="{ chatpage: app.tab === 'chat' }">
-    <SearchView v-if="app.tab === 'search'" />
+    <QuickNox v-if="app.tab === 'home'" home />
+    <SearchView v-else-if="app.tab === 'search'" />
     <TodayView v-else-if="app.tab === 'today'" />
     <TrackerView v-else-if="app.tab === 'tracker'" />
     <ChatView v-else-if="app.tab === 'chat'" />
@@ -95,14 +119,14 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
     <SettingsView v-else-if="app.tab === 'settings'" />
   </main>
 
-  <nav v-if="!app.locked">
+  <nav v-if="!app.locked && app.layout === 'classic'">
     <button :class="{ on: app.lit === 'today' }" @click="app.goTab('today')">Today</button>
     <button :class="{ on: app.lit === 'tracker' }" @click="app.goTab('tracker')">Tracker</button>
     <button :class="{ on: app.lit === 'chat' }" @click="app.goTab('chat')">Chat</button>
     <button :class="{ on: app.lit === 'files' }" @click="app.goTab('files')">Files</button>
   </nav>
 
-  <QuickNox v-if="!app.locked" />
+  <QuickNox v-if="!app.locked && app.layout === 'classic'" />
 
   <template v-if="!app.locked">   <!-- nothing from the app shows over the lock screen (a recording keeps going in the background) -->
   <SaveDialog v-if="ui.save" />

@@ -16,6 +16,7 @@ import ActionBatch from "./ActionBatch.vue";
 // A floating button that opens a quick chat with the assistant on any screen. It needs no topic, always uses the LOCAL model
 // (never the cloud) and keeps its own history, so it never mixes into your topic chats. Long-press the button (or tap the mic)
 // to start talking straight away; when you stop, the words are sent.
+const props = defineProps({ home: Boolean });   // home: the Nox-first layout's front screen (the same chat, as a page instead of a pop-up)
 const app = useApp();
 const open = ref(false);
 const msgs = ref([]);
@@ -37,7 +38,7 @@ async function load() {
   try {
     const h = (await api("/api/quick/history")).messages;
     cardFromHistory(h);        // a follow-up to a waiting or declined card goes back to the card
-    msgs.value = h.map(m => ({ role: m.role, content: !m.card ? m.content : (m.content || "").replace(/^\(Tracker card\)\s*/, "📋 ") }));
+    msgs.value = h.map(m => ({ role: m.role, voice: !!m.voice, content: !m.card ? m.content : (m.content || "").replace(/^\(Tracker card\)\s*/, "📋 ") }));
   }
   catch (e) { hint.value = e.message; }
   scroll();
@@ -64,12 +65,13 @@ async function resumePending() {
 async function loadName() {
   try { const s = app.settings || (await app.loadSettings()); name.value = (s.persona_name || "").trim() || "Nox"; } catch (e) { /* keep the default */ }
 }
-onMounted(loadName);
+onMounted(() => { loadName(); if (props.home) open.value = true; });
 // Back: leave the Talk screen, then the history views, then close the Nox panel.
 const unBack = registerBack(10, () => {
   if (talking.value) { talking.value = false; return true; }
   if (!open.value) return false;
   if (view.value !== "chat") { view.value = "chat"; return true; }
+  if (props.home) return false;
   open.value = false; return true;
 });
 onBeforeUnmount(unBack);
@@ -134,6 +136,8 @@ async function proposeTasks(t, auto = false) {
   } catch (e) { hint.value = e.message; }
   scroll();
 }
+const CHIPS = ["What's due this week?", "Show the latest minutes", "What did I decide last week?", "I need to vent"];
+function useChip(t) { if (busy.value) return; text.value = t; send(); }
 function toggleVoice() {
   app.setVoiceMode(!app.voiceMode);
   if (!app.voiceMode) stopSpeaking();
@@ -148,13 +152,15 @@ async function newChat() {
 }
 // History: the saved conversations. Tap one to read it, then continue it or delete it (delete moves it to a trash folder).
 const view = ref("chat");        // chat | list | thread
+const voiceShared = ref(true);   // typed chat and Talk share one history: no separate voice list
 const threads = ref([]), voiceThreads = ref([]), voiceNow = ref(0), picked = ref(null), pickedMsgs = ref([]), pickedVoice = ref(false);
 async function showHistory() {
   hint.value = "";
   try {
     threads.value = (await api("/api/quick/threads")).threads;
-    voiceThreads.value = (await api("/api/talk/threads")).threads;
-    voiceNow.value = (await api("/api/talk/history")).messages.length;
+    const vt = await api("/api/talk/threads");
+    voiceThreads.value = vt.threads; voiceShared.value = !!vt.shared;
+    voiceNow.value = vt.shared ? 0 : (await api("/api/talk/history")).messages.length;
     view.value = "list";
   } catch (e) { hint.value = e.message; }
 }
@@ -208,24 +214,24 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
 
 <template>
   <TalkScreen v-if="talking" :name="name" @close="talking = false; load()" />
-  <template v-if="app.tab !== 'chat' || open">
+  <template v-if="home || app.tab !== 'chat' || open">
     <button v-if="!open" class="noxfab" :title="'Talk to ' + name + ' (hold to speak)'" :aria-label="'Talk to ' + name" @click="fabClick"
             @pointerdown="pressStart" @pointerup="pressEnd" @pointerleave="pressEnd" @pointercancel="pressEnd" @contextmenu.prevent><NoxIcon :size="42" /></button>
-    <div v-else class="noxdim" aria-hidden="true" @click="open = false"></div>
-    <div v-if="open" class="noxsheet" role="dialog" :aria-label="'Quick chat with ' + name">
+    <div v-else-if="!home" class="noxdim" aria-hidden="true" @click="open = false"></div>
+    <div v-if="open" class="noxsheet" :class="{ home }" :role="home ? 'region' : 'dialog'" :aria-label="'Quick chat with ' + name">
       <div class="noxhead">
         <span class="noxav"><NoxIcon :size="26" /></span><b>{{ name }}</b><span class="meta" style="margin:0">local only</span>
         <button class="mini" title="Saves this conversation and starts a fresh one" aria-label="New chat" @click="newChat">New</button>
         <button class="mini" title="Saved conversations" aria-label="History" @click="view === 'chat' ? showHistory() : (view = 'chat')">{{ view === 'chat' ? 'History' : 'Back' }}</button>
-        <button class="mini" title="Close" aria-label="Close" @click="open = false">✕</button>
+        <button v-if="!home" class="mini" title="Close" aria-label="Close" @click="open = false">✕</button>
       </div>
       <div v-if="view === 'list'" class="noxmsgs">
         <div class="meta" style="margin:0"><b>Typed chats</b></div>
         <div v-if="!threads.length" class="meta">No saved chats yet. “New chat” saves the current conversation here.</div>
         <button v-for="t in threads" :key="t.id" class="noxthread" @click="openThread(t)"><b>{{ t.title }}</b><span class="meta" style="margin:0">{{ fmtDate(t.id) }} · {{ t.count }} messages</span></button>
-        <div class="meta" style="margin:8px 0 0"><b>Voice conversations</b> (Talk, kept apart from typed chats)</div>
-        <button v-if="voiceNow" class="noxthread" @click="openThread({ id: 'current', title: 'Current voice conversation', count: voiceNow }, true)"><b>Current voice conversation</b><span class="meta" style="margin:0">{{ voiceNow }} messages</span></button>
-        <div v-if="!voiceNow && !voiceThreads.length" class="meta">No voice conversations yet. Talk with the headphones button and they are saved here.</div>
+        <div v-if="!voiceShared" class="meta" style="margin:8px 0 0"><b>Voice conversations</b> (Talk, kept apart from typed chats)</div>
+        <button v-if="voiceNow && !voiceShared" class="noxthread" @click="openThread({ id: 'current', title: 'Current voice conversation', count: voiceNow }, true)"><b>Current voice conversation</b><span class="meta" style="margin:0">{{ voiceNow }} messages</span></button>
+        <div v-if="!voiceShared && !voiceNow && !voiceThreads.length" class="meta">No voice conversations yet. Talk with the headphones button and they are saved here.</div>
         <button v-for="t in voiceThreads" :key="t.id" class="noxthread" @click="openThread(t, true)"><b>🎧 {{ t.title }}</b><span class="meta" style="margin:0">{{ fmtDate(t.id) }} · {{ t.count }} messages</span></button>
       </div>
       <div v-else-if="view === 'thread'" class="noxmsgs">
@@ -237,15 +243,17 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
         <div v-if="!pickedVoice" style="display:flex;gap:8px;margin-top:6px"><button class="pri" style="flex:1" @click="continueThread">Continue this chat</button><button class="mini" @click="deleteThread">Delete</button></div>
       </div>
       <div v-else ref="box" class="noxmsgs">
-        <div v-if="!msgs.length" class="meta">Ask anything about your work. Tap the mic to talk instead.</div>
+        <div v-if="!msgs.length && home" class="noxempty"><NoxIcon :size="64" /><b>Ask {{ name }}</b></div>
+        <div v-else-if="!msgs.length" class="meta">Ask anything about your work. Tap the mic to talk instead.</div>
         <div v-for="(m, i) in msgs" :key="i" class="noxrow" :class="m.role">
           <span v-if="m.role === 'assistant'" class="noxav sm"><NoxIcon :size="22" /></span>
           <TaskProposals v-if="m.proposals" :items="m.proposals" style="margin:0;flex:1" @done="n => { m.proposals = null; m.content = n ? 'Added ' + n + ' task' + (n === 1 ? '' : 's') + ' to the tracker.' : 'OK, I left the tracker alone.'; m.local = true; }" />
           <ActionBatch v-else-if="m.batch" chat-answer :plan="m.batch" :skipped="m.skipped" :offers="m.offers" style="margin:0;flex:1" />
-          <div v-else class="msg" :class="[m.role, { pending: m.pending, err: m.error }]">{{ m.content }}</div>
+          <div v-else class="msg" :class="[m.role, { pending: m.pending, err: m.error }]"><span v-if="m.voice && m.role === 'user'" title="Said out loud">🎙 </span>{{ m.content }}</div>
         </div>
       </div>
       <div v-if="hint" class="noxhint">{{ hint }}</div>
+      <div v-if="home && view === 'chat'" class="noxchips"><button v-for="c in CHIPS" :key="c" :disabled="busy" @click="useChip(c)">{{ c }}</button></div>
       <div v-if="view === 'chat'" class="noxin">
         <textarea ref="ta" v-model="text" rows="1" :placeholder="'Message ' + name + '…'" @keydown="onKey"></textarea>
         <button v-if="micOk" class="micbtn" :class="{ on: micState === 'rec', busy: micState === 'busy' }" :title="micState === 'rec' ? 'Tap to send' : 'Speak'" @click="mic">
@@ -271,6 +279,12 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
 .noxrow.user { justify-content: flex-end; }
 .noxrow .msg { max-width: 82%; }
 .noxfab { display: grid; place-items: center; }
+.noxsheet.home { position: static; max-width: none; margin: 0; height: calc(100dvh - 78px); max-height: none; border: 0; border-radius: 0; box-shadow: none; background: transparent; z-index: auto; }
+.noxsheet.home .noxhead { border-bottom: 0; padding-left: 0; padding-right: 0; }
+.noxempty { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 22px; opacity: .9; }
+.noxchips { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 2px; flex: none; }
+.noxchips button { flex: none; white-space: nowrap; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 14px; }
+.noxchips button:disabled { opacity: .5; }
 .noxdim { display: none; }
 @media (max-width: 700px) { .noxdim { display: block; position: fixed; inset: 0; z-index: 29; background: rgba(0, 0, 0, .55); } }
 .noxhead { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }

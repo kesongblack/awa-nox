@@ -100,6 +100,11 @@ dialog input,dialog select,dialog textarea{width:100%}
 /* header icon buttons: same size, same centre line */
 .hbtn{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:-4px 0;background:none;border:0;border-radius:50%;color:var(--mute);padding:0;flex:none}
 .hbtn:active{background:var(--bg)}
+.menudim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.25)}
+.appmenu{position:fixed;top:54px;right:10px;z-index:41;min-width:190px;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.3);padding:6px;overflow:hidden}
+.appmenu button{text-align:left;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;padding:13px 14px;border-radius:10px}
+.appmenu button:active{background:var(--bg)}
+.appmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
 .sh{font-size:14px;margin:22px 0 6px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .frow{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
 a.dl{display:inline-block;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:8px 12px;color:var(--ink);margin-top:10px}

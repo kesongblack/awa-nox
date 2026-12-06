@@ -153,7 +153,7 @@ async function set(key, value, el) {
 // ---- Settings home: a short list of categories, each opening its own page (Kris, 3 Dec: "Settings is getting too long") ----
 // To move a section to another category, change its `page` in SECTIONS below and move its block in the template to that page's <template>.
 const PAGES = [
-  { id: "appearance", icon: "🎨", title: "Appearance", blurb: "Light or dark" },
+  { id: "appearance", icon: "🎨", title: "Appearance", blurb: "Layout, light or dark" },
   { id: "nox", icon: "🦉", title: "Nox", blurb: "Personality and attitude, how she handles tasks, actions log" },
   { id: "rules", icon: "📋", title: "Nox's rules", blurb: "Your rules list, routing words, weekly review, what Nox is told" },
   { id: "voice", icon: "🎙", title: "Voice and meetings", blurb: "Talk, speech recognition, read-aloud voice, recordings" },
@@ -164,6 +164,7 @@ const PAGES = [
 ];
 // Every section, for the search box. `id` is the heading's id on its page; `words` are extra search terms.
 const SECTIONS = [
+  { page: "appearance", id: "set-layout", title: "Layout (Classic or Nox first)", words: "layout classic nox first home menu tabs navigation switch compare" },
   { page: "appearance", id: "set-theme", title: "Theme (light or dark)", words: "dark light auto colour color mode" },
   { page: "nox", id: "set-persona", title: "Personality and attitude", words: "name address attitude add append default reset snark style tone talk notes about you persona" },
   { page: "nox", id: "set-noxchat", title: "Tasks in chat", words: "notices tasks auto add tracker change request reply wording describe short card accept" },
@@ -242,6 +243,14 @@ const status = computed(() => ({
 
     <!-- Appearance -->
     <template v-if="page.id === 'appearance'">
+      <h3 id="set-layout" class="sh">Layout (temporary)</h3>
+      <div class="topic" style="padding:12px 14px">
+        <div class="meta" style="margin:0 0 8px">Two layouts are being compared on this device. <b>Classic</b> has the Today, Tracker, Chat and Files tabs. <b>Nox first</b> opens on Nox's chat, with Tracker, History, Files, Search and Settings in the menu at the top right. Switch back any time; nothing is lost. The one you don't pick will be removed later.</div>
+        <div class="seg" role="radiogroup" aria-label="Layout">
+          <button v-for="o in [['classic', 'Classic'], ['nox', 'Nox first']]" :key="o[0]" :class="{ on: app.layout === o[0] }" role="radio" :aria-checked="app.layout === o[0]" @click="app.setLayout(o[0])">{{ o[1] }}</button>
+        </div>
+      </div>
+
       <h3 id="set-theme" class="sh">Theme</h3>
       <div class="topic" style="padding:12px 14px">
         <div class="meta" style="margin:0 0 8px">Auto follows the device's light or dark setting. The choice is shared by all your devices.</div>
