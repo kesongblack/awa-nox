@@ -3,6 +3,7 @@ import { syncTheme } from "../lib/theme";
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { api } from "../api";
+import { setRouting } from "../lib/taskintent";
 
 // App-wide state: topics and tasks, which screen is showing, settings and models.
 export const useApp = defineStore("app", () => {
@@ -58,6 +59,7 @@ export const useApp = defineStore("app", () => {
     const j = await api("/api/topics");
     setTopics(j.topics); status.value = j.status; priority.value = j.priority; kind.value = j.kind;
     if (!chatTopic.value || !j.topics.some(t => t.name === chatTopic.value)) chatTopic.value = (j.topics[0] || {}).name || null;
+    api("/api/nox/routing").then(r => setRouting(r.phrases)).catch(() => {});   // your own routing words, so the app guesses the same way as the laptop
   }
 
   // Run a change on the topics/tasks and show the topic list the server returns.

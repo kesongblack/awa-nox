@@ -9,6 +9,7 @@ import { addPasskey, passkeySupported } from "../lib/passkey";
 import { getTheme, setTheme } from "../lib/theme";
 import { getBarge, setBarge, getTimings, setTimings } from "../lib/talkprefs";
 import NoxRules from "../components/NoxRules.vue";
+import RoutingWords from "../components/RoutingWords.vue";
 import { remember } from "../lib/viewcache";
 
 const theme = ref(getTheme());
@@ -154,7 +155,7 @@ async function set(key, value, el) {
 const PAGES = [
   { id: "appearance", icon: "🎨", title: "Appearance", blurb: "Light or dark" },
   { id: "nox", icon: "🦉", title: "Nox", blurb: "Personality and attitude, how she handles tasks, actions log" },
-  { id: "rules", icon: "📋", title: "Nox's rules", blurb: "Your rules list, weekly review, what Nox is told" },
+  { id: "rules", icon: "📋", title: "Nox's rules", blurb: "Your rules list, routing words, weekly review, what Nox is told" },
   { id: "voice", icon: "🎙", title: "Voice and meetings", blurb: "Talk, speech recognition, read-aloud voice, recordings" },
   { id: "security", icon: "🔒", title: "Security", blurb: "PIN, passkeys, auto-lock" },
   { id: "files", icon: "📁", title: "Files and documents", blurb: "Folders, uploads, saving changes, Word" },
@@ -169,6 +170,7 @@ const SECTIONS = [
   { page: "rules", id: "nox-rules", title: "Nox's rules", words: "rules list add where everywhere talk topic on off switch search order correction" },
   { page: "rules", id: "nox-review", title: "Nox's weekly review", words: "weekly review suggestions corrections schedule" },
   { page: "rules", id: "nox-suggest", title: "Suggest rules from my chats", words: "suggest rules chats corrections" },
+  { page: "rules", id: "nox-routing", title: "Routing words", words: "routing words phrases add block send message task action test sentence route" },
   { page: "rules", id: "nox-told", title: "What Nox is told", words: "instructions prompt built-in fixed checks safety" },
   { page: "nox", id: "set-noxlog", title: "Nox actions log", words: "log accept decline history changes" },
   { page: "voice", id: "set-talk", title: "Talk (hands-free)", words: "interrupt barge timings push to talk headphones" },
@@ -331,6 +333,7 @@ const status = computed(() => ({
     <!-- Nox's rules (its own page) -->
     <template v-else-if="page.id === 'rules'">
       <NoxRules />
+      <RoutingWords />
     </template>
 
     <!-- Voice and meetings -->
