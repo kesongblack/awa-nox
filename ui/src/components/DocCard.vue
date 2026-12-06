@@ -14,6 +14,7 @@ const ui = useUi();
 const busy = ref(false);
 const pv = ref(null), pvBusy = ref(false), pvErr = ref("");     // the picture preview of an Office change
 const OFFICE = /\.(docx|xlsx|pptx)$/i;
+const isDrawing = computed(() => /\.drawio$/i.test(props.x.name || ""));
 async function showPreview() {
   const x = props.x;
   if (pvBusy.value) return;
@@ -106,7 +107,9 @@ const open = () => props.x.path ? app.openFile(props.x.path, "chat") : app.openD
     <template v-if="x.state === 'saved'">
       <div>{{ x.content || "Saved “" + x.name + "”." }}</div>
       <div v-if="x.note" class="meta" style="word-break:break-all">{{ x.note }}</div>
-      <button class="mini" style="margin-top:8px" @click="open">📄 Open {{ x.name }}</button>
+      <img v-if="isDrawing && x.path" class="dgpic" :src="'/api/diagram/svg?path=' + encodeURIComponent(x.path)" :alt="x.name" loading="lazy" />
+      <button v-if="isDrawing && x.path" class="mini" style="margin-top:8px" title="Edit it in draw.io (works on a working copy)" @click="app.openEditor(x.path, 'chat')">✎ Edit in draw.io</button>
+      <button v-if="!isDrawing" class="mini" style="margin-top:8px" @click="open">📄 Open {{ x.name }}</button>
       <button v-if="x.path && OFFICE.test(x.name)" class="mini" style="margin-top:8px;margin-left:6px" :disabled="expBusy" title="Make a PDF of this file with Office, saved next to it as a new file" @click="exportPdf">{{ expBusy ? "Making the PDF…" : "📄 Export as PDF" }}</button>
       <button v-if="x.path && OFFICE.test(x.name)" class="mini" style="margin-top:8px;margin-left:6px" title="Open it in the full editor (real layout editing) on a working copy" @click="app.openEditor(x.path, 'chat')">✎ Edit in editor</button>
       <div v-if="exp" class="meta" style="margin-top:6px">✅ Saved <a href="#" style="color:var(--accent)" @click.prevent="app.openFile(exp.path, 'chat')">{{ exp.name }}</a> next to it (the Word file's changes are accepted in the PDF; nothing was overwritten).</div>

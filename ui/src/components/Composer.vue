@@ -29,6 +29,7 @@ onBeforeUnmount(() => { unBack(); document.removeEventListener("pointerdown", aw
 
 // Slash commands typed at the start of a message. To add one: add a line here and handle it in send().
 const SLASH = [
+  { cmd: "/diagram", usage: "/diagram Name: what to draw", insert: "/diagram ", desc: "Draw a diagram (flowchart, process, swimlanes) as an editable draw.io file." },
   { cmd: "/doc", usage: "/doc Name: what it should say", insert: "/doc ", desc: "Write a new document called Name, or change the existing one with that name." },
 ];
 const slashHints = computed(() => /^\/[a-z]*$/i.test(text.value) ? SLASH.filter(c => c.cmd.startsWith(text.value.toLowerCase())) : []);
@@ -219,6 +220,9 @@ function send() {
   menuOpen.value = false;
   const t = text.value.trim();
   if (!t) return;
+  const dg = t.match(/^\/diagram\s+([^:\n]+?)\s*:\s*([\s\S]+)$/i);   // /diagram Name: what to draw
+  if (dg) { chat.makeDiagram(dg[1].trim(), dg[2].trim()); text.value = ""; nextTick(grow); return; }
+  if (/^\/diagram\b/i.test(t)) { say("Use: /diagram Name: what to draw, e.g. /diagram Audit approval: request, review, approve or reject"); return; }
   const m = t.match(/^\/doc\s+([^:\n]+?)\s*:\s*([\s\S]+)$/i);   // /doc Name: what it should say
   if (m) { go(m[2].trim(), { name: m[1].trim() }); return; }
   if (/^\/doc\b/i.test(t)) { say("Use: /doc Name: what it should say"); return; }

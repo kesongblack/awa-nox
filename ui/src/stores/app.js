@@ -65,9 +65,9 @@ export const useApp = defineStore("app", () => {
     try { const j = await fn(); setTopics(j.topics); if (j.trash) trash.value = j.trash; } catch (e) { notify(e.message); }
   }
 
-  const lit = computed(() => tab.value === "editor" ? (editor.value && editor.value.back) || "chat" : tab.value === "docs" ? docBack.value || "chat"
+  const lit = computed(() => (tab.value === "editor" || tab.value === "drawio") ? (editor.value && editor.value.back) || "chat" : tab.value === "docs" ? docBack.value || "chat"
     : tab.value === "settings" ? (settingsBack.value === "docs" ? "chat" : settingsBack.value) : tab.value);
-  const title = computed(() => ({ today: "Today", tracker: "Tracker", docs: "Document", chat: "Chat", files: "Files", editor: "Editor", settings: "Settings", search: "Search" })[tab.value]);
+  const title = computed(() => ({ today: "Today", tracker: "Tracker", docs: "Document", chat: "Chat", files: "Files", editor: "Editor", drawio: "Drawing", settings: "Settings", search: "Search" })[tab.value]);
 
   function setTab(t) { tab.value = t; }
   function goTab(t) { docOpen.value = null; docMode.value = null; tab.value = t; }
@@ -77,7 +77,7 @@ export const useApp = defineStore("app", () => {
   function openDocFromTask(topic, name, back) { docBack.value = back || "tracker"; docOpen.value = { topic, name: String(name).replace(/\.md$/i, "") }; docMode.value = null; tab.value = "docs"; }
   function openDocFromChat(topic, name) { docBack.value = "chat"; docOpen.value = { topic, name }; docMode.value = null; tab.value = "docs"; }
   function openFile(path, back) { docBack.value = back || "chat"; docOpen.value = { path }; docMode.value = null; tab.value = "docs"; }
-  function openEditor(path, back) { editor.value = { path, back: back || "chat" }; tab.value = "editor"; }
+  function openEditor(path, back) { editor.value = { path, back: back || "chat" }; tab.value = /\.drawio$/i.test(path) ? "drawio" : "editor"; }
   function leaveEditor() { const b = editor.value ? editor.value.back : "chat"; editor.value = null; tab.value = b; }
   // The phone's Back button: one step back inside the app (see lib/backnav.js). Returns false at the top level (Today).
   const trail = [];                       // the main screens visited before this one
@@ -94,7 +94,7 @@ export const useApp = defineStore("app", () => {
       leaveDoc(); return true;
     }
     if (t === "settings") { if (settingsPage.value) settingsPage.value = ""; else leaveSettings(); return true; }
-    if (t === "editor") { leaveEditor(); return true; }
+    if (t === "editor" || t === "drawio") { leaveEditor(); return true; }
     goingBack = true;
     try {
       while (trail.length) { const p = trail.pop(); if (p !== t) { tab.value = p; return true; } }

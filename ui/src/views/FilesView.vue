@@ -91,7 +91,7 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
       </div>
       <div v-for="x in d.files" :key="x.path" class="hrow">
         <div class="hmain" @click="app.openFile(x.abs, 'files')"><b>📄 {{ x.name }}</b><div class="meta">{{ kb(x.size) }} · {{ dt(x.mtime) }}</div></div>
-        <button v-if="/\.(docx|xlsx|pptx)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
+        <button v-if="/\.(docx|xlsx|pptx|drawio)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
         <span class="wide-only"><a class="mini" :href="'/api/drop/download?path=' + encodeURIComponent(x.path)" download>Download</a> <button class="mini" @click="rename(x)">Rename</button> <button class="mini" @click="startMove(x)">Move</button> <button class="mini" @click="remove(x)">Delete</button></span>
         <RowMenu class="narrow-only" :items="fileMenu(x)" />
       </div>
