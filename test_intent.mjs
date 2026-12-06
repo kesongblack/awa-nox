@@ -50,3 +50,20 @@ nc5("done");
 if (wa5("It should still be under PDMS")) { b5++; console.log("FALSE correction after a finished card"); }
 console.log(b5 ? "FAILED" : "move/correction routing: 9 passed");
 if (b5) process.exit(1);
+
+// The user's own routing words: the same cases routing.py is tested with (routing_cases.json), so the laptop and the app match phrases alike.
+import { readFileSync } from "node:fs";
+import { setRouting, routeOverride, wantsTask as wt6, wantsActions as wa6 } from "./ui/src/lib/taskintent.js";
+const shared = JSON.parse(readFileSync(new URL("./routing_cases.json", import.meta.url), "utf8"));
+let b6 = 0;
+setRouting(shared.phrases);
+for (const c of shared.cases) { const got = routeOverride(c.route, c.text); if (got !== c.expect) { b6++; console.log("ROUTING", c.route, c.text, "->", got, "expected", c.expect); } }
+if (!wt6("park this for Monday")) { b6++; console.log("MISS user add phrase (task)"); }
+if (wt6("add a task to my wishlist: new chair")) { b6++; console.log("FALSE user block phrase (task)"); }
+if (!wa6("tidy up the drop folder")) { b6++; console.log("MISS user add phrase (action)"); }
+if (wa6("let's move on")) { b6++; console.log("FALSE user block phrase (action)"); }
+if (!wa6("move the invoices into the Invoices folder")) { b6++; console.log("MISS built-in still works"); }
+setRouting({});
+if (wt6("park this for Monday") || !wt6("add a task to call Maria")) { b6++; console.log("no phrases must mean the built-in behaviour"); }
+console.log(b6 ? "FAILED" : (shared.cases.length + 6) + " routing-word checks passed");
+if (b6) process.exit(1);

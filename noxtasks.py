@@ -6,6 +6,7 @@ import json, re
 
 import files
 import noxactions
+import routing
 
 INTENT = re.compile(
     r"\b(add|create|make|put|set\s*up|log|track|save|note|schedule)\b[^.?!\n]{0,50}\b(task|tasks|to-?do|to-?dos|reminder|reminders|tracker)\b"
@@ -22,13 +23,18 @@ PROMPT = ("You turn a conversation into tracker tasks. Today is {today} ({weekda
           "Use only what the user said. Do not invent tasks, dates or names. If the user is not asking for a task to be added, output [].")
 
 
-def wants_task(text, history=()):
-    """Does this message ask for a task to be created (or agree to Nox's offer to)? `history` is [{"role","content"}] before it."""
+def wants_task(text, history=(), custom=True):
+    """Does this message ask for a task to be created (or agree to Nox's offer to)? `history` is [{"role","content"}] before it.
+    `custom`: the user's own phrases (routing.py) are applied first; the test box turns it off to show the built-in answer."""
     t = (text or "").strip()
     if not t:
         return False
     if noxactions.about_me(t):      # "wait, you created a task? not update them?" asks about what Nox did
         return False
+    if custom:
+        r = routing.decide("task", t)[0]
+        if r is not None:
+            return r
     if INTENT.search(t):
         return True
     last = next((m["content"] for m in reversed(list(history)) if m.get("role") == "assistant"), "")

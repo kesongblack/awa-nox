@@ -12,7 +12,7 @@
 import copy, datetime as dt, json, re, secrets, time
 from pathlib import Path
 
-import dropbox, files, noxledger, taskrules
+import dropbox, files, noxledger, routing, taskrules
 
 LOG_NAME = "nox-actions-log.md"
 MAX_ACTIONS = 30
@@ -107,11 +107,16 @@ PROMPT = (
     "If the request cannot be done with the items listed, output [].")
 
 
-def wants_actions(text, history=()):
-    """Does the message look like a request to move/rename/trash files or to change/complete/reorder existing tasks?"""
+def wants_actions(text, history=(), custom=True):
+    """Does the message look like a request to move/rename/trash files or to change/complete/reorder existing tasks?
+    `custom`: the user's own phrases (routing.py) are applied first; the test box turns it off to show the built-in answer."""
     t = re.sub(r"^(nox|hey nox|ok nox)[,:]?\s+", "", (text or "").strip(), flags=re.I)
     if about_me(t):
         return False
+    if custom:
+        r = routing.decide("action", t)[0]
+        if r is not None:
+            return r
     if history and noxledger.is_followup(t, history):   # "I only need the Ozamiz CPS memo" / "show the card again" right after a card
         return True
     if QUESTION.match(t):      # "how much can you archive?" / "wait, you created a task?" are questions about me, not requests

@@ -3,9 +3,28 @@ const INTENT = /\b(add|create|make|put|set\s*up|log|track|save|note|schedule)\b[
 const AFFIRM = /^\W*(yes|yeah|yep|yup|sure|ok|okay|please do|please|go ahead|do it|add it|add them|confirm|that works|sounds good|alright)\b/i;
 const MENTIONS = /\b(task|tasks|tracker|to-?do|remind)\b/i;
 
+// The user's own routing words (Settings > Nox > Routing words; the laptop's routing.py does the same): ADD sends a message to a route, BLOCK keeps it
+// from one; BLOCK beats ADD and both beat the built-in words below. "*" stands for a few words ("move * to Friday"); whole words only.
+let custom = {};
+export function setRouting(phrases) { custom = phrases || {}; }
+const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export function phraseRegex(phrase) {
+  const parts = String(phrase).trim().split(/\s+/).map(tok => tok === "*" ? ".{0,40}?" : esc(tok));
+  return new RegExp("(?<![\\w])" + parts.join("\\s+") + "(?![\\w])", "i");
+}
+export function routeOverride(route, text) {     // true / false / null (the user's phrases say nothing)
+  const d = custom[route] || {};
+  const hit = list => (list || []).some(p => { try { return phraseRegex(p).test(text); } catch (e) { return false; } });
+  if (hit(d.block)) return false;
+  if (hit(d.add)) return true;
+  return null;
+}
 export function wantsTask(text, lastAssistant = "") {
   const t = (text || "").trim();
-  return !!t && !aboutMe(t) && (INTENT.test(t) || (AFFIRM.test(t) && MENTIONS.test(lastAssistant || "")));
+  if (!t || aboutMe(t)) return false;
+  const o = routeOverride("task", t);
+  if (o !== null) return o;
+  return INTENT.test(t) || (AFFIRM.test(t) && MENTIONS.test(lastAssistant || ""));
 }
 // Spoken answers to "shall I add it?" in the Talk screen.
 export const isYes = t => /^\W*(yes|yeah|yep|yup|sure|ok|okay|please|go ahead|do it|add it|add them|confirm|that works|sounds good)\b/i.test(t || "");
@@ -83,6 +102,8 @@ export const followsCard = text => ["proposed", "declined", "none"].includes(car
 export const wantsActions = text => {
   const t = (text || "").trim().replace(/^(nox|hey nox|ok nox)[,:]?\s+/i, "");
   if (aboutMe(t)) return false;
+  const o = routeOverride("action", t);
+  if (o !== null) return o;
   if (followsCard(t)) return true;
   return !QUESTION.test(t) && ACTIONS.test(t);
 };

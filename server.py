@@ -14,6 +14,7 @@ import files  # noqa: E402  (settings, allowed folders, editing existing files)
 import claude_history as cc  # noqa: E402  (Stage 3: Claude Code conversations, read-only)
 import repo as repomod  # noqa: E402  (questions about a code repository, read-only)
 import claude_code  # noqa: E402  (Claude Code: the read-only repo question route)
+import routing  # noqa: E402  (the user's own routing words)
 import chatcontext  # noqa: E402  (keeps the main Nox chat small for the local model)
 import cloud  # noqa: E402  (Stage 4: the one door for ordinary chat and document work to leave the laptop)
 import stt  # noqa: E402  (Stage 5/6: local Whisper speech-to-text)
@@ -1892,6 +1893,8 @@ class H(BaseHTTPRequestHandler):
             return self.send_json(github.status())
         if path == "/api/nox/instructions":     # read-only: what Nox is told in each place (Settings > Nox's rules > What Nox is told)
             return self.send_json({"sections": nox_instructions()})
+        if path == "/api/nox/routing":   # the user's own routing words (what sends a message to which route)
+            return self.send_json({"routes": [{"id": k, **v} for k, v in routing.ROUTES.items()], "phrases": routing.load()})
         if path == "/api/nox/rules":     # the user's standing rules for Nox
             return self.send_json({"rules": noxrules.load(sys.modules[__name__])})
         if path == "/api/nox/review":     # the weekly review: schedule, last run, and the suggestions waiting for the user
@@ -2129,6 +2132,10 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json(noxactions.cascade(sys.modules[__name__], b.get("offer", "")))
                 except ValueError as e:
                     return self.send_json({"error": str(e)}, 400)
+            if path == "/api/nox/routing/save":     # replace the user's routing phrases (cleaned: length, duplicates, unknown routes)
+                return self.send_json({"phrases": routing.save(b.get("phrases"))})
+            if path == "/api/nox/routing/test":     # the Settings test box: which route would this sentence take, and why
+                return self.send_json({"routes": routing.explain(str(b.get("text", ""))[:2000])})
             if path in ("/api/nox/rules/add", "/api/nox/rules/update", "/api/nox/rules/remove", "/api/nox/rules/accept", "/api/nox/rules/order"):   # (no LOCK here: noxrules takes it)
                 me = sys.modules[__name__]
                 try:

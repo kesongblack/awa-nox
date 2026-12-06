@@ -1,0 +1,22 @@
+{
+  "note": "Shared by test_routing.py and test_intent.mjs so the laptop and the app match phrases the same way.",
+  "phrases": {
+    "task": {"add": ["park this", "remind me re *"], "block": ["add a task to my wishlist"]},
+    "action": {"add": ["tidy up the *"], "block": ["move on"]}
+  },
+  "cases": [
+    {"route": "task", "text": "Park this for Monday", "expect": true},
+    {"route": "task", "text": "please park this", "expect": true},
+    {"route": "task", "text": "parking this morning was hard", "expect": null},
+    {"route": "task", "text": "remind me re the PDMS memo", "expect": true},
+    {"route": "task", "text": "Remind me re: the audit", "expect": null},
+    {"route": "task", "text": "add a task to my wishlist: new chair", "expect": false},
+    {"route": "task", "text": "ADD A TASK TO MY WISHLIST", "expect": false},
+    {"route": "task", "text": "add a task to call Maria", "expect": null},
+    {"route": "action", "text": "tidy up the drop folder", "expect": true},
+    {"route": "action", "text": "Tidy   up  the invoices", "expect": true},
+    {"route": "action", "text": "tidy up", "expect": null},
+    {"route": "action", "text": "let's move on", "expect": false},
+    {"route": "action", "text": "move the invoices into the Invoices folder", "expect": null}
+  ]
+}
