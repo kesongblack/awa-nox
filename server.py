@@ -14,6 +14,7 @@ import files  # noqa: E402  (settings, allowed folders, editing existing files)
 import claude_history as cc  # noqa: E402  (Stage 3: Claude Code conversations, read-only)
 import repo as repomod  # noqa: E402  (questions about a code repository, read-only)
 import claude_code  # noqa: E402  (Claude Code: the read-only repo question route)
+import chatcontext  # noqa: E402  (keeps the main Nox chat small for the local model)
 import cloud  # noqa: E402  (Stage 4: the one door for ordinary chat and document work to leave the laptop)
 import stt  # noqa: E402  (Stage 5/6: local Whisper speech-to-text)
 import auth  # noqa: E402  (the app PIN)
@@ -735,14 +736,53 @@ def propose_with_reply(text, model, where, kind, topic="", auto=False):
     return dict(r, intro=line)
 
 
+_FOLD_LOCK = threading.Lock()
+
+
+def chat_messages(system, hist, text, d, kind, model):
+    """The prompt for the main Nox chat (typed or Talk): the system text, the recent turns that fit a budget, the user's message.
+    Older turns are folded into a short note in the background (chatcontext.py). Switch off with the setting compact_chat = false."""
+    recent = hist[-12:]
+    if not files.load_settings().get("compact_chat", True):
+        msgs = [{"role": "system", "content": system}] + noxledger.for_model(recent) + [{"role": "user", "content": text}]
+        return msgs, []
+    kept, aside = chatcontext.fit(recent)
+    aside = list(hist[:-12]) + aside          # everything the model no longer sees
+    msgs = [{"role": "system", "content": system}]
+    note = chatcontext.summary_message(d)
+    if note:
+        msgs.append(note)
+    msgs += noxledger.for_model(kept) + [{"role": "user", "content": text}]
+    try:
+        ctx = ctx_for(msgs)
+    except RuntimeError:
+        ctx = None
+    chatcontext.record_usage(d, kind, msgs, ctx, len(aside))
+    return msgs, aside
+
+
+def fold_in_background(d, aside, model):
+    """After the reply is sent: fold the turns the model no longer sees into the note (one at a time; a failure keeps the old note)."""
+    if not aside or not files.load_settings().get("compact_chat", True):
+        return
+    def run():
+        if not _FOLD_LOCK.acquire(blocking=False):
+            return
+        try:
+            chatcontext.fold(d, aside, lambda m: call_ollama(m, model, 0.2))
+        finally:
+            _FOLD_LOCK.release()
+    threading.Thread(target=run, daemon=True).start()
+
+
 def ask_quick(text, model=None, acting=False):
     model = model if model in {m["id"] for m in MODELS} else MODELS[0]["id"]
     system = nox_system(text)
     extra = persona.system_text(files.load_settings(), text, "nox")
     if extra:
         system += "\n\n" + extra + " Never let the personality make an answer less accurate or less useful. Do not mention earlier messages unless the user's message needs them."
-    hist = quick_history(20)   # the last 12 go to the model; all 20 are checked for overused phrases
-    msgs = [{"role": "system", "content": system}] + noxledger.for_model(hist[-12:]) + [{"role": "user", "content": text}]
+    hist = quick_history(20)   # the last 12 (as many as fit the budget) go to the model; all 20 are checked for overused phrases
+    msgs, aside = chat_messages(system, hist, text, QUICK_DIR(), "quick", model)
     QUICK_DIR().mkdir(parents=True, exist_ok=True)
     def add(role, content):
         with (QUICK_DIR() / "chat.jsonl").open("a", encoding="utf-8") as f:
@@ -756,6 +796,7 @@ def ask_quick(text, model=None, acting=False):
         reply = persona.clean_reply(reply, text, [m["content"] for m in hist if m["role"] == "assistant"])
     reply = no_fake_card(guard_claims(reply, hist))      # (typed chat only: a plain reply has no card)
     add("assistant", reply)
+    fold_in_background(QUICK_DIR(), aside, model)
     return reply
 
 
@@ -820,7 +861,7 @@ def talk_stream(text, model=None):
     system += ("\n\n" + extra + " Never let the personality make an answer less accurate or less useful. Do not mention earlier messages unless the user's message needs them." if extra else "") + TALK_STYLE
     hist = quick_history(20, TALK_DIR())
     recent = [m["content"] for m in hist if m["role"] == "assistant"]
-    msgs = [{"role": "system", "content": system}] + noxledger.for_model(hist[-12:]) + [{"role": "user", "content": text}]
+    msgs, aside = chat_messages(system, hist, text, TALK_DIR(), "talk", model)
     TALK_DIR().mkdir(parents=True, exist_ok=True)
     def add(role, content):
         with (TALK_DIR() / "chat.jsonl").open("a", encoding="utf-8") as f:
@@ -855,6 +896,7 @@ def talk_stream(text, model=None):
         finished = True
         reply = " ".join(spoken)
         add("assistant", reply)
+        fold_in_background(TALK_DIR(), aside, model)
         yield {"done": True, "reply": reply, "ms": {"first_sentence": first_ms, "total": int((time.time() - t0) * 1000)}}
     except GeneratorExit:   # the caller walked away (an interruption): keep what was said
         if spoken and not finished:
@@ -878,6 +920,7 @@ def quick_clear(d=None):
     while (box / (tid + ".jsonl")).exists():   # two within one second
         tid += "x"
     shutil.move(str(p), str(box / (tid + ".jsonl")))
+    chatcontext.clear_summary(d)      # a new conversation starts without the old one's note
     return tid
 
 
@@ -1663,6 +1706,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"topics": load_topics(), "status": STATUS, "priority": PRIORITY, "kind": KIND})
         if path == "/api/quick/history":
             return self.send_json({"messages": quick_history()})
+        if path == "/api/quick/context":     # how big the chat prompts are (estimated tokens) and the note kept for older turns
+            return self.send_json({"quick": chatcontext.usage_report(QUICK_DIR()), "talk": chatcontext.usage_report(TALK_DIR()),
+                                   "note": chatcontext.load_summary(QUICK_DIR())["text"], "talk_note": chatcontext.load_summary(TALK_DIR())["text"]})
         if path == "/api/diagram/svg":       # a quick picture of a .drawio file
             from urllib.parse import urlparse, parse_qs
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
