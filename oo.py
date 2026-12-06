@@ -336,26 +336,6 @@ def cancel(sid):
     return True
 
 
-def save_xml(sid, xml):
-    """A drawing saved by the draw.io editor replaces the working copy (only if it is genuine draw.io content)."""
-    import dio
-    m = meta(sid)
-    if m["ext"] != ".drawio":
-        raise OOError("That session is not a drawing.")
-    xml = str(xml or "")
-    if len(xml) > 20 * 1024 * 1024 or not dio.valid_drawio(xml):
-        raise OOError("That doesn't look like a draw.io drawing, so it wasn't kept.")
-    wf = work_file(sid)
-    tmp = wf.with_suffix(".tmp")
-    tmp.write_text(xml, encoding="utf-8")
-    os.replace(tmp, wf)
-    m["revision"] += 1
-    m["saved_at"] = time.strftime("%H:%M:%S")
-    m["bytes"] = len(xml.encode("utf-8"))
-    _save_meta(sid, m)
-    return {"revision": m["revision"], "saved_at": m["saved_at"]}
-
-
 def dio_healthy():
     try:
         with urllib.request.urlopen("http://127.0.0.1:%d/" % DIO_PORT, timeout=3) as r:

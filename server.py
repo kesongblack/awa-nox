@@ -20,7 +20,6 @@ import auth  # noqa: E402  (the app PIN)
 import noxledger  # noqa: E402  (what really happened to Nox's change cards: written into her chat history, checked before she claims a change)
 import recpass  # noqa: E402  (a recording keeps going while the app is locked)
 import passkey  # noqa: E402  (sign in with a passkey: fingerprint, face or screen lock)
-import dio  # noqa: E402  (diagrams: the model describes, AWA lays out and writes a draw.io file)
 import oo  # noqa: E402  (ONLYOFFICE editor running on this laptop: real layout editing)
 import preview  # noqa: E402  (Office change previews and PDF export, through the real Office apps)
 import dropbox  # noqa: E402  (the Files tab: one drop folder, nothing outside it)
@@ -614,33 +613,6 @@ def nox_instructions():
             "- A suggested rule that would skip the review is never offered.",
             "- A rule or an addition to Nox's attitude that asks her to skip the card or Accept, or to say a change happened when it didn't, is refused when you save it."]), "note": ""},
     ]
-
-
-DIAGRAM_PROMPT = ("You turn a description into a diagram. Reply with ONLY one JSON object, nothing else, in this form:\n"
-                  '{"title": "short title", "direction": "TB" or "LR", "nodes": [{"id": "a", "label": "short text", "shape": "start|end|process|decision|data|document"}], '
-                  '"edges": [{"from": "a", "to": "b", "label": "optional, e.g. yes or no"}], "lanes": [{"name": "who does it", "nodes": ["a"]}]}\n'
-                  "Rules: ids are short letters or words without spaces. A decision has two or more arrows leaving it, each labelled (yes/no or the choice). "
-                  "Use lanes ONLY when the description says who does each step; put every node in exactly one lane. Keep labels under 6 words. "
-                  "Use only steps and people the description mentions; do not invent any. At most 25 nodes.")
-
-
-def make_diagram(topic, conv, name, description, model=None):
-    """Asks the local model for a description of the diagram, then writes a draw.io file into the uploads folder and records it in the chat."""
-    model = model if model in {m["id"] for m in MODELS} else MODELS[0]["id"]
-    name = safe_name(name or "Diagram")[:60] or "Diagram"
-    raw = call_ollama([{"role": "system", "content": DIAGRAM_PROMPT}, {"role": "user", "content": description}], model, 0.2)
-    spec = dio.clean_spec(dio.parse_spec(raw))
-    xml = dio.to_drawio(spec, name)
-    d = files.upload_dir()
-    target, n = d / (name + ".drawio"), 1
-    while target.exists():
-        n += 1
-        target = d / ("%s (%d).drawio" % (name, n))
-    target.write_text(xml, encoding="utf-8")
-    append_chat(topic, "user", "🧩 %s: %s" % (name, description), conv)
-    summary = "Drew “%s”: %d shapes, %d arrows%s." % (target.stem, len(spec["nodes"]), len(spec["edges"]), (", %d lanes" % len(spec["lanes"])) if spec["lanes"] else "")
-    append_chat(topic, "assistant", summary, conv, file={"path": str(target), "name": target.name})
-    return {"path": str(target), "name": target.name, "summary": summary}
 
 
 # The chat model cannot change anything, yet a small model sometimes writes "Task created: ..." with invented dates. Such a reply is replaced:
@@ -1663,20 +1635,6 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"topics": load_topics(), "status": STATUS, "priority": PRIORITY, "kind": KIND})
         if path == "/api/quick/history":
             return self.send_json({"messages": quick_history()})
-        if path == "/api/diagram/svg":       # a quick picture of a .drawio file
-            from urllib.parse import urlparse, parse_qs
-            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
-            try:
-                rp = files.inside_roots(q.get("path", ""))
-                if rp.suffix.lower() != ".drawio" or rp.stat().st_size > 5 * 1024 * 1024:
-                    raise dio.DiagramError("That isn't a drawing I can show.")
-                return self.send_bytes_inline(dio.to_svg(rp.read_text(encoding="utf-8")).encode("utf-8"), "image/svg+xml")
-            except PermissionError as e:
-                return self.send_json({"error": str(e)}, 403)
-            except (dio.DiagramError, OSError, ValueError, KeyError) as e:
-                return self.send_json({"error": str(e) or "I couldn't draw that."}, 400)
-            except Exception:
-                return self.send_json({"error": "I couldn't draw a picture of that file."}, 400)
         if path == "/api/oo/status":         # is the editor running, and has the open session received a save yet
             from urllib.parse import urlparse, parse_qs
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
@@ -2402,51 +2360,6 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json({"sid": m["sid"], "name": m["name"], "origin": origin, "config": oo.editor_config(m["sid"], None, bool(b.get("mobile")))})
                 except (oo.OOError, PermissionError) as e:
                     return self.send_json({"error": str(e)}, 400)
-            if path == "/api/dio/open":          # a working copy of a drawing for the draw.io editor
-                try:
-                    rp = files.inside_roots(b["path"])
-                    if rp.suffix.lower() != ".drawio":
-                        raise oo.OOError("That isn't a drawing (.drawio).")
-                    m = oo.open_session(b["path"])
-                    host = (self.headers.get("Host") or "localhost").split(":")[0]
-                    origin = "http://localhost:%d" % oo.DIO_PORT if host in ("localhost", "127.0.0.1") else "https://%s:8444" % host
-                    return self.send_json({"sid": m["sid"], "name": m["name"], "origin": origin, "xml": oo.work_file(m["sid"]).read_text(encoding="utf-8")})
-                except (oo.OOError, PermissionError) as e:
-                    return self.send_json({"error": str(e)}, 400)
-            if path == "/api/dio/save":          # the editor saved: keep it as the working copy
-                try:
-                    return self.send_json(oo.save_xml(b["id"], b.get("xml", "")))
-                except oo.OOError as e:
-                    return self.send_json({"error": str(e)}, 400)
-            if path == "/api/dio/export":        # a PNG or SVG made by the editor, saved next to the drawing as a new file
-                import base64
-                try:
-                    m = oo.meta(b["id"])
-                    fmt = b.get("format")
-                    raw = b.get("data", "")
-                    blob = base64.b64decode(raw.split(",", 1)[1] if raw.startswith("data:") else raw) if fmt == "png" else None
-                    if fmt == "png" and not (blob and blob[1:4] == b"PNG"):
-                        raise oo.OOError("That isn't a PNG picture.")
-                    if fmt == "svg":
-                        blob = (base64.b64decode(raw.split(",", 1)[1]) if raw.startswith("data:") else raw.encode("utf-8"))
-                        if b"<svg" not in blob[:2000]:
-                            raise oo.OOError("That isn't an SVG picture.")
-                    if fmt not in ("png", "svg") or len(blob) > 20 * 1024 * 1024:
-                        raise oo.OOError("Choose PNG or SVG (up to 20 MB).")
-                    rp = files.inside_roots(m["orig"])
-                    t, n = rp.with_suffix("." + fmt), 1
-                    while t.exists():
-                        n += 1
-                        t = rp.with_name("%s (%d).%s" % (rp.stem, n, fmt))
-                    t.write_bytes(blob)
-                    return self.send_json({"path": str(t), "name": t.name})
-                except (oo.OOError, PermissionError, ValueError) as e:
-                    return self.send_json({"error": str(e)}, 400)
-            if path == "/api/diagram/make":      # "/diagram Name: description" in Chat
-                nm, ds = str(b.get("name", "")).strip(), str(b.get("description", "")).strip()[:3000]
-                if not ds:
-                    return self.send_json({"error": "Say what the diagram should show."}, 400)
-                return self.send_json({"job": start_job(b["cid"], b["topic"] + "|" + conv_id(b.get("conv")), lambda: make_diagram(b["topic"], b.get("conv"), nm, ds, b.get("model")))})
             if path == "/api/oo/ask":            # a question about the document being edited (local model only)
                 q = str(b.get("question", "")).strip()
                 if not q:

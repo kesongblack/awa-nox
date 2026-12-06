@@ -8,7 +8,6 @@ import DocScreen from "./views/DocScreen.vue";
 import SettingsView from "./views/SettingsView.vue";
 import SaveDialog from "./components/SaveDialog.vue";
 import PickerDialog from "./components/PickerDialog.vue";
-import DrawioView from "./views/DrawioView.vue";
 import EditorView from "./views/EditorView.vue";
 import FilesView from "./views/FilesView.vue";
 import DialogHost from "./components/DialogHost.vue";
@@ -90,7 +89,6 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
     <ChatView v-else-if="app.tab === 'chat'" />
     <FilesView v-else-if="app.tab === 'files'" />
     <EditorView v-else-if="app.tab === 'editor' && app.editor" :key="app.editor.path" />
-    <DrawioView v-else-if="app.tab === 'drawio' && app.editor" :key="app.editor.path" />
     <DocScreen v-else-if="app.tab === 'docs'" />
     <SettingsView v-else-if="app.tab === 'settings'" />
   </main>

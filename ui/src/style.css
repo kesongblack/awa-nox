@@ -196,7 +196,6 @@ select option{background:var(--card);color:var(--ink)}
 /* the editor uses the full width of the screen */
 .edwrap{width:min(1400px,96vw);position:relative;left:50%;transform:translateX(-50%)}
 
-.dgpic{display:block;max-width:100%;max-height:340px;margin:8px 0 0;border:1px solid var(--line);border-radius:8px;background:#fff}
 
 /* the editors use the whole phone screen (the app's own header and tabs are hidden behind them) */
 @media (max-width:700px){

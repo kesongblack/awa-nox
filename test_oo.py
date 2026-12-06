@@ -150,21 +150,6 @@ m4 = oo.open_session(str(doc))
 check("cancel removes the working copy and touches nothing", oo.cancel(m4["sid"]) and raises(oo.work_file, m4["sid"]) and doc.read_bytes() == EDITED)
 check("the editor is reported down when nothing listens", oo.healthy() is False or oo.healthy() is True)
 
-# ---- drawings (draw.io) use the same working-copy rules ----
-import dio
-dd = work / "Flow.drawio"
-dd.write_text(dio.to_drawio(dio.clean_spec({"nodes": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}], "edges": [{"from": "a", "to": "b"}]}), "Flow"), encoding="utf-8")
-orig_d = dd.read_text(encoding="utf-8")
-md = oo.open_session(str(dd))
-check("a drawing opens as a working copy, original untouched", oo.work_file(md["sid"]).read_text(encoding="utf-8") == orig_d and dd.read_text(encoding="utf-8") == orig_d)
-check("a non-drawing xml save is refused", raises(oo.save_xml, md["sid"], "<html/>") and raises(oo.save_xml, md["sid"], "not xml") and raises(oo.save_xml, md["sid"], '<!DOCTYPE x [<!ENTITY a "b">]><mxfile/>'))
-check("nothing saved yet after refusals", oo.status(md["sid"])["revision"] == 0 and raises(oo.finish, md["sid"], "copy"))
-edited = orig_d.replace("A", "Alpha", 1)
-check("a genuine drawing is kept", oo.save_xml(md["sid"], edited)["revision"] == 1 and oo.work_file(md["sid"]).read_text(encoding="utf-8") == edited)
-r = oo.finish(md["sid"], "copy")
-check("drawing: saved as a new copy, original untouched", Path(r["path"]).read_text(encoding="utf-8") == edited and dd.read_text(encoding="utf-8") == orig_d)
-check("save_xml on a Word session is refused", raises(oo.save_xml, oo.open_session(str(doc))["sid"], dio.to_drawio(dio.clean_spec({"nodes": [{"id": "a", "label": "A"}]}))))
-
 # ---- questions about the document being edited: its text, and the prompt ----
 import zipfile as _zf
 dx2 = work / "Words.docx"
@@ -184,8 +169,6 @@ with _zf.ZipFile(xx, "w") as z:
     z.writestr("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row><c r="A1" t="s"><v>0</v></c><c r="B1"><v>5</v></c></row><row><c r="A2" t="s"><v>1</v></c><c r="B2"><f>B1*2</f><v>10</v></c></row></sheetData></worksheet>')
 t = oo.doc_text(oo.open_session(str(xx))["sid"])
 check("xlsx text: cells with their words and formulas", "A1: Item" in t and "A2: Pens" in t and "B2: 10  (formula =B1*2)" in t)
-mdw = oo.open_session(str(dd))
-check("drawing text: shapes and arrows", "Shapes: Alpha" not in oo.doc_text(mdw["sid"]) and "A -> B" in oo.doc_text(mdw["sid"]))
 msgs = oo.ask_prompt("Line one. Corrective actions due 4 December.", "Is the date right?", "due 4 December")
 check("prompt: the passage and the question are separate, the document is the context", msgs[0]["role"] == "system" and "Line one." in msgs[0]["content"] and msgs[-1]["content"].startswith("SELECTED PASSAGE") and "QUESTION: Is the date right?" in msgs[-1]["content"])
 check("prompt: no selection means no passage line", "SELECTED" not in oo.ask_prompt("x", "q")[-1]["content"])

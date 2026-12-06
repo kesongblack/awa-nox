@@ -172,21 +172,6 @@ export const useChat = defineStore("chat", () => {
     return true;
   }
 
-  // "/diagram Name: description": the local model describes the diagram, the laptop lays it out and writes a draw.io file, and it appears as a card.
-  async function makeDiagram(name, description) {
-    const topic = app.chatTopic, c = curConv(topic), key = ckey(topic, c);
-    if (!chats.value[key]) chats.value[key] = [];
-    const list = chats.value[key];
-    list.push({ role: "user", content: "🧩 " + name + ": " + description });
-    list.push({ role: "assistant", content: "", pending: true });
-    const slot = list[list.length - 1];
-    try {
-      await app.ensureModels();
-      const r = await runJob("/api/diagram/make", { topic, conv: c, name, description, model: app.model });
-      Object.assign(slot, { pending: false, kind: "doc", state: "saved", name: r.name, path: r.path, content: r.summary });
-    } catch (e) { slot.pending = false; slot.content = e.message; slot.error = true; }
-  }
-
   // A finished meeting transcription: the server already saved the document, the 🎙 row and the chat note; mirror them here.
   function addMeetingNote(topic, c, title, name, seconds) {
     const key = ckey(topic, c);
@@ -223,5 +208,5 @@ export const useChat = defineStore("chat", () => {
   function switchConv(topic, id) { conv.value[topic] = id; loadChat(topic); }
   function forget(topic, id) { delete chats.value[ckey(topic, id)]; if (curConv(topic) === id) conv.value[topic] = "general"; }
 
-  return { chats, conv, convs, current, currentConvs, currentTitle, curConv, ckey, loadConvs, loadChat, sendChat, saveReplyAsDoc, makeDiagram, askClaudeCode, addMeetingNote, speaking, readAloud, newChat, chatAbout, switchConv, forget };
+  return { chats, conv, convs, current, currentConvs, currentTitle, curConv, ckey, loadConvs, loadChat, sendChat, saveReplyAsDoc, askClaudeCode, addMeetingNote, speaking, readAloud, newChat, chatAbout, switchConv, forget };
 });
