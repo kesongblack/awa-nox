@@ -1,0 +1,15 @@
+# Nox / AWA needs only the Python standard library to run the server and its tests.
+# The extras below are optional features. On the laptop they are installed into their own folders
+# (pdf/lib2, passkey/lib, diar/lib) or the speech-to-text environment, not into the main Python.
+#
+# Reading PDFs and pictures (pdf_worker.py)   ->  pdf/lib2
+PyMuPDF
+rapidocr-onnxruntime
+Pillow
+numpy
+# Passkey sign-in (passkey.py)                 ->  passkey/lib
+cryptography
+# Speech to text, audio conversion, speakers  ->  stt venv / diar/lib
+faster-whisper
+av
+sherpa-onnx

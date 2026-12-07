@@ -19,3 +19,7 @@ onlyoffice.json
 *.pem
 *.key
 AWA-data/
+
+# editor/backup copies
+*.bak
+*.bak-*
