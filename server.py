@@ -2674,6 +2674,12 @@ if __name__ == "__main__":
             files.save_settings(_st)
     except Exception as e:
         print("persona migration skipped:", e, flush=True)
+    try:       # workspaces: first start adds the "Current job" workspace pointing at this same folder (nothing moves; counts are checked)
+        import wsmigrate
+        _m = wsmigrate.migrate(DATA, load_topics)
+        print("workspaces:", _m["state"], "-", _m["message"], flush=True)
+    except Exception as e:
+        print("workspace migration skipped:", e, flush=True)
     jobs.start(sys.modules[__name__])
     noxreview.start(sys.modules[__name__])
     start_oo_bridge()

@@ -53,7 +53,28 @@ def workspace_ctx(ws_id=None, root=None):
     if ws_id not in (None, DEFAULT_ID):
         raise KeyError("unknown workspace: %r" % (ws_id,))
     r = Path(root) if root is not None else workspace_root()
-    return Ctx(DEFAULT_ID, r, r)
+    return Ctx(DEFAULT_ID, r, _data_dir(r))
+
+
+_cache = {}
+
+
+def _data_dir(root):
+    """Before the migration (or if anything is off) the data folder is the root itself, as it always was. After it, the workspace record says
+    where the data is (for Current job: an absolute pointer to the same folder). Cached by file time so this stays cheap."""
+    import wsstore
+    idx = root / wsstore.FILE
+    try:
+        key = (str(root), idx.stat().st_mtime_ns, (root / wsstore.DIR / DEFAULT_ID / "workspace.json").stat().st_mtime_ns, (root / "migration.json").stat().st_mtime_ns)
+    except OSError:
+        return root
+    if key not in _cache:
+        try:
+            _cache.clear()
+            _cache[key] = wsstore.data_path(root, DEFAULT_ID)
+        except Exception:
+            _cache[key] = root
+    return _cache[key]
 
 
 def ctx_for(srv):
