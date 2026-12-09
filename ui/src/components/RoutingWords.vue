@@ -40,7 +40,7 @@ onMounted(load);
 </script>
 
 <template>
-  <h3 id="nox-routing" class="sh">Routing words</h3>
+  <h3 id="nox-routing" class="sh">Routing</h3>
   <div class="meta" style="margin:0 0 8px">
     Words that help Nox decide where a message goes. <b>Add</b> a phrase to send messages like it to a route, <b>Block</b> one to keep them away.
     Your phrases are checked before Nox's own words, and block beats add. Every change still ends in a card you accept. Use <b>*</b> for a few words, like “move * to Friday”.

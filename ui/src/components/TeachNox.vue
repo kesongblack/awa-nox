@@ -1,15 +1,19 @@
 <script setup>
-import { onMounted, reactive, ref, watch } from "vue";
+import { nextTick, onMounted, reactive, ref, watch } from "vue";
 import { api } from "../api";
 import { ask, notify } from "../lib/dialogs";
 import NoxRules from "./NoxRules.vue";
 import RoutingWords from "./RoutingWords.vue";
 import { useWorkspaces } from "../stores/workspace";
 
-// Teach Nox: one page for what you have taught Nox. Tabs: Rules, Routing words, Test. (History, Suggested and Remember come in later steps.)
+// Teach Nox: one page for what you have taught Nox. Tabs: Rules, Routing, Test. (History, Suggested and Remember come in later steps.)
 // Each rule shows its layer: Everywhere (all workspaces, tone and style only), this workspace, or one topic.
 const wsx = useWorkspaces();
-const tab = ref("rules");
+const tab = ref("rules"), ruleFilter = ref("any");
+async function go(l) {   // a link under "What Nox is told": open that tab, with the rule list already filtered to that place
+  ruleFilter.value = l.filter || "any"; tab.value = l.tab;
+  await nextTick(); document.getElementById(l.tab === "rules" ? "nox-rules" : "set-teach")?.scrollIntoView({ block: "start" });
+}
 const data = ref(null), err = ref(""), draft = ref("");
 const t = reactive({ text: "", topic: "", where: "", res: null, busy: false });
 
@@ -47,7 +51,7 @@ onMounted(load);
 <template>
   <h3 id="set-teach" class="sh">Teach Nox <span v-if="wsx.current" class="meta" style="margin:0">· {{ wsx.current.name }}</span></h3>
   <div class="seg" role="tablist" aria-label="Teach Nox" style="margin:6px 0 10px">
-    <button v-for="o in [['rules', 'Rules'], ['routing', 'Routing words'], ['suggested', 'Suggested'], ['history', 'History'], ['test', 'Test']]" :key="o[0]" role="tab" :aria-selected="tab === o[0]" :class="{ on: tab === o[0] }" @click="tab = o[0]">{{ o[1] }}</button>
+    <button v-for="o in [['rules', 'Rules'], ['routing', 'Routing'], ['suggested', 'Suggested'], ['history', 'History'], ['test', 'Test']]" :key="o[0]" role="tab" :aria-selected="tab === o[0]" :class="{ on: tab === o[0] }" @click="ruleFilter = 'any'; tab = o[0]">{{ o[1] }}</button>
   </div>
   <div v-if="err" class="err">{{ err }}</div>
 
@@ -76,7 +80,7 @@ onMounted(load);
         <button class="mini" @click="nudge(e, 'disable')">Disable</button><button class="mini" @click="nudge(e, 'delete')">Delete</button><button class="mini" @click="data.unused = data.unused.filter(x => x !== e.id)">Keep</button></div>
     </div>
     <div class="hint">This workspace's own rules (a pill shows Workspace or the topic):</div>
-    <NoxRules part="rules" />
+    <NoxRules part="rules" :start-filter="ruleFilter" />
   </template>
 
   <RoutingWords v-else-if="tab === 'routing'" />
@@ -84,7 +88,7 @@ onMounted(load);
   <template v-else-if="tab === 'suggested'">
     <div class="hint">Suggestions from this workspace's chats only (never the venting chat). Nothing is saved until you accept; accepted ones are marked as suggested.</div>
     <NoxRules part="suggested" />
-    <NoxRules part="told" />
+    <NoxRules part="told" @go="go" />
   </template>
 
   <template v-else-if="tab === 'history'">

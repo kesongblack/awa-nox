@@ -1,5 +1,6 @@
 <script setup>
-const props = defineProps({ part: { type: String, default: "all" } });   // all | rules | suggested | told (Teach Nox shows the parts on different tabs)
+const props = defineProps({ part: { type: String, default: "all" }, startFilter: { type: String, default: "any" } });   // part: all | rules | suggested | told (Teach Nox shows the parts on different tabs)
+const emit = defineEmits(["go"]);   // "What Nox is told" links to the tab where each part is edited
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { api, runJob } from "../api";
 import { ask } from "../lib/dialogs";
@@ -31,7 +32,7 @@ const topicNames = computed(() => (app.topics || []).map(t => t.name));
 const isOn = r => r.on !== false;
 
 // ---- list: search, filter by place, sort, grouped headings ----
-const find = ref(""), filter = ref("any"), sort = ref("order");
+const find = ref(""), filter = ref(props.startFilter), sort = ref("order");
 const SORTS = [["order", "Your order"], ["new", "Newest first"], ["az", "A to Z"]];
 const counts = computed(() => {
   const c = { any: rules.value.length };
@@ -119,6 +120,17 @@ const menu = r => [
 const placeHint = computed(() => (PLACES.find(p => p.id === form.place) || PLACES[0]).hint);
 
 // ---- read-only: what Nox is told in each place ----
+// The built-in text can't be edited; each part links to where the things you CAN change live. The fixed checks have none.
+const persLink = { label: "Edit personality and attitude", settings: "nox" };
+const routeLink = { label: "Edit routing", tab: "routing" };
+const TOLD_LINKS = {
+  nox: [{ label: "Edit Nox chat rules", tab: "rules", filter: "nox" }, persLink],
+  talk: [{ label: "Edit Talk rules", tab: "rules", filter: "talk" }, persLink],
+  topics: [{ label: "Edit topic chat rules", tab: "rules", filter: "topics" }, persLink],
+  changes: [routeLink],
+  tasks: [routeLink],
+};
+function follow(l) { if (l.settings) app.openSettings(l.settings); else emit("go", l); }
 const told = remember("told", ref(null)), toldOpen = ref(false);
 async function showTold() { toldOpen.value = !toldOpen.value; if (toldOpen.value && !told.value) { try { told.value = (await api("/api/nox/instructions")).sections; } catch (e) { err.value = e.message; } } }
 
@@ -274,8 +286,8 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
   <h3 id="nox-review" class="sh">Weekly review <span v-if="rvRows.length" class="rbadge">{{ rvRows.length }} waiting</span></h3>
   <div v-if="rv" class="topic" style="padding:12px 14px">
     <div class="flex gap-2 items-center" style="flex-wrap:wrap">
-      <span class="meta" style="margin:0;flex:1;min-width:180px">Once a week Nox reads the last 7 days of chats for the places you corrected it and suggests rules here, each with your own words. <b>Nothing changes until you tick and accept.</b> Everything stays on this laptop.</span>
-      <label class="flex gap-2 items-center"><input type="checkbox" :checked="rv.enabled" style="width:18px;height:18px" @change="reviewSet({ enabled: $event.target.checked })" /> On</label>
+      <span class="meta" style="margin:0;flex:1;min-width:180px">Once a week Nox reads the last 7 days of chats for the places you corrected it and suggests rules here, each with your own words. <b>Nothing changes until you accept.</b> Everything stays on this laptop.</span>
+      <span class="flex gap-2 items-center"><button class="sw" :class="{ on: rv.enabled }" role="switch" :aria-checked="rv.enabled" :aria-label="'Weekly review'" @click="reviewSet({ enabled: !rv.enabled })"><span class="knob"></span></button> {{ rv.enabled ? "On" : "Off" }}</span>
     </div>
     <div v-if="rv.enabled" class="flex gap-2 items-center" style="margin-top:8px;flex-wrap:wrap">
       <select :value="rv.weekday" @change="reviewSet({ weekday: Number($event.target.value) })"><option v-for="(d, i) in DAYS" :key="i" :value="i">{{ d }}</option></select>
@@ -289,11 +301,11 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
     <div v-if="rvMsg" class="meta" style="margin-top:6px">{{ rvMsg }}</div>
 
     <template v-if="rvRules.length">
-      <div class="meta" style="margin:10px 0 4px">Suggested rules. Untick what you don't want, change the wording if needed, then tap Accept.</div>
+      <div class="meta" style="margin:10px 0 4px">Suggested rules. Switch off what you don't want, change the wording if needed, then tap Accept.</div>
       <div v-for="r in rvRules" :key="r.id" class="srow" :class="{ off: !r.on }">
-        <label class="flex gap-2 items-start"><input v-model="r.on" type="checkbox" style="width:20px;height:20px;flex:none;margin-top:4px" />
-          <textarea v-model="r.edit" rows="2" maxlength="300" style="width:100%"></textarea></label>
-        <div style="margin:4px 0 0 28px">
+        <div class="flex gap-2 items-start"><button class="sw" :class="{ on: r.on }" role="switch" :aria-checked="r.on" :aria-label="(r.on ? 'Leave out: ' : 'Include: ') + r.edit" @click="r.on = !r.on"><span class="knob"></span></button>
+          <textarea v-model="r.edit" rows="2" maxlength="300" style="width:100%"></textarea></div>
+        <div style="margin:4px 0 0 48px">
           <span class="rtag">{{ kindLabel(r.problem) }}</span>
           <select v-model="r.scope"><option value="">Everywhere</option><option v-for="t in topicNames" :key="t" :value="t">Only for {{ t }}</option></select>
           <div v-for="(q, i) in r.quotes" :key="i" class="meta" style="font-size:12px;margin-top:4px">{{ q.who === "Nox" ? "Nox said" : "You said" }} ({{ q.where }}): “{{ q.text }}”<span v-if="q.before" style="opacity:.8"> · after Nox said: “{{ q.before.slice(0, 120) }}{{ q.before.length > 120 ? "…" : "" }}”</span></div>
@@ -301,7 +313,7 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
       </div>
       <div class="flex gap-2" style="margin-top:8px">
         <button class="pri" :disabled="rvBusy || !rvChosen.length" @click="reviewAccept">Accept {{ rvChosen.length }} rule{{ rvChosen.length === 1 ? "" : "s" }}</button>
-        <button v-if="rvRules.some(r => !r.on)" class="ghost" :disabled="rvBusy" @click="reviewDismiss(rvRules.filter(r => !r.on).map(r => r.id))">Dismiss unticked</button>
+        <button v-if="rvRules.some(r => !r.on)" class="ghost" :disabled="rvBusy" @click="reviewDismiss(rvRules.filter(r => !r.on).map(r => r.id))">Dismiss switched off</button>
       </div>
     </template>
     <template v-if="rvNotes.length">
@@ -323,11 +335,11 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
     <div v-if="sugMsg" class="meta" style="margin-top:6px">{{ sugMsg }}</div>
     <div v-if="sugDone" class="meta" style="margin-top:6px">Saved {{ sugDone.saved.length }} rule{{ sugDone.saved.length === 1 ? "" : "s" }}.<span v-for="(p, i) in sugDone.problems" :key="i"><br />⚠ {{ p }}</span></div>
     <div v-if="sugRows.length" style="margin-top:10px">
-      <div class="meta" style="margin-bottom:6px">From {{ sug.looked }} places in your chats, I'd suggest these. <b>Nothing is saved yet.</b> Untick what you don't want, change the wording if needed, then tap Accept.</div>
+      <div class="meta" style="margin-bottom:6px">From {{ sug.looked }} places in your chats, I'd suggest these. <b>Nothing is saved yet.</b> Switch off what you don't want, change the wording if needed, then tap Accept.</div>
       <div v-for="r in sugRows" :key="r.n" class="srow" :class="{ off: !r.on }">
-        <label class="flex gap-2 items-start"><input v-model="r.on" type="checkbox" style="width:20px;height:20px;flex:none;margin-top:4px" />
-          <textarea v-model="r.text" rows="2" maxlength="300" style="width:100%"></textarea></label>
-        <div style="margin:4px 0 0 28px">
+        <div class="flex gap-2 items-start"><button class="sw" :class="{ on: r.on }" role="switch" :aria-checked="r.on" :aria-label="(r.on ? 'Leave out: ' : 'Include: ') + r.text" @click="r.on = !r.on"><span class="knob"></span></button>
+          <textarea v-model="r.text" rows="2" maxlength="300" style="width:100%"></textarea></div>
+        <div style="margin:4px 0 0 48px">
           <select v-model="r.scope"><option value="">Everywhere</option><option v-for="t in topicNames" :key="t" :value="t">Only for {{ t }}</option></select>
           <div v-for="(q, i) in r.quotes" :key="i" class="meta" style="font-size:12px;margin-top:4px">You said ({{ q.where }}): “{{ q.text }}”</div>
         </div>
@@ -352,6 +364,9 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
         <summary>{{ s.title }}</summary>
         <pre>{{ s.text }}</pre>
         <div v-if="s.note" class="meta" style="font-size:12px">{{ s.note }}</div>
+        <div v-if="TOLD_LINKS[s.id]" class="toldlinks">
+          <a v-for="l in TOLD_LINKS[s.id]" :key="l.label" href="#" @click.prevent="follow(l)">{{ l.label }} →</a>
+        </div>
       </details>
     </template>
   </div>
@@ -401,5 +416,7 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
 select { max-width: 100%; }
 .told { margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
 .told summary { cursor: pointer; font-weight: 600; }
+.toldlinks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0 2px; }
+.toldlinks a { color: var(--accent); }
 .told pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.4; max-height: 50vh; overflow-y: auto; margin: 6px 0; }
 </style>
