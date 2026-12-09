@@ -47,6 +47,7 @@ const addWorkspace = async () => {
 };
 const menuOpen = ref(false);          // the burger menu (Nox-first layout)
 const go = t => { menuOpen.value = false; app.goTab(t); };
+const goHistory = () => { menuOpen.value = false; ui.noxHistory = true; app.goTab("home"); };   // saved Nox conversations, on the Nox screen
 const goSettings = () => { menuOpen.value = false; app.openSettings(); };
 const lockNow = async () => {   // sign this device out: the lock screen asks for the PIN again
   await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
@@ -131,7 +132,8 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
     <div class="appmenu" role="menu">
       <button role="menuitem" @click="go('home')">Nox</button>
       <button role="menuitem" @click="go('tracker')">Tracker</button>
-      <button role="menuitem" @click="go('chat')">History</button>
+      <button role="menuitem" @click="goHistory">History</button>
+      <button role="menuitem" @click="go('chat')">Topic chats</button>
       <button role="menuitem" @click="go('files')">Files</button>
       <button role="menuitem" @click="go('venting')">Venting 🔒</button>
       <hr />

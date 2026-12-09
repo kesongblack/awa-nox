@@ -11,6 +11,7 @@
 :root[data-theme=dark]{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mute:#93a0b0;--line:#2b3441;--accent:#7fa7d9}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
+body:has(.noxsheet.home){overflow:hidden;padding-bottom:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:8px;z-index:5}
 header h1{font-size:18px;margin:0;flex:1}
