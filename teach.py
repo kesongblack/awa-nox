@@ -435,3 +435,65 @@ def apply_phrases(store, data):
             store.remove(e["id"])
     for (r, k, p) in sorted(want - set(have), key=str):
         store.add({"kind": "route_phrase" if k == "add" else "block_phrase", "route": r, "phrase": p, "scope": {"workspace": store.workspace}})
+
+
+# ---------- step 9: conflict warnings and the save-time privacy note ----------
+def _key(text):
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+
+
+def _scope_key(e):
+    return (e["scope"].get("workspace"), e["scope"].get("topic") or "")
+
+
+def conflicts(entries):
+    """Exact checks over one layer's entries (enabled ones only): [{"type", "message", "ids": [older, newer]}]. Shown as a warning with the two
+    entries side by side and Keep both / Disable older / Edit. Nothing here blocks a save."""
+    out = []
+    ents = [e for e in entries if _on(e) and e["kind"] != "mute"]
+    def pair(a, b, typ, msg):
+        out.append({"type": typ, "message": msg, "ids": [a["id"], b["id"]]})
+    for i, a in enumerate(ents):
+        for b in ents[i + 1:]:
+            if _scope_key(a) != _scope_key(b):
+                continue
+            if a["kind"] in ("route_phrase", "block_phrase") and b["kind"] in ("route_phrase", "block_phrase") and _key(a["phrase"]) == _key(b["phrase"]):
+                if a["kind"] == b["kind"] and a["route"] != b["route"]:
+                    pair(a, b, "phrase_two_routes", "“%s” is set to send messages to two different routes." % a["phrase"])
+                elif a["kind"] != b["kind"] and a["route"] == b["route"]:
+                    pair(a, b, "trigger_and_block", "“%s” is both a trigger and a block for the same route (the block wins)." % a["phrase"])
+            elif a["kind"] == "alias" and b["kind"] == "alias" and _key(a["alias"]["name"]) == _key(b["alias"]["name"]) and a["alias"]["topic"] != b["alias"]["topic"]:
+                pair(a, b, "alias_two_topics", "The shortcut name “%s” points at two topics." % a["alias"]["name"])
+            elif a["kind"] == "instruction" and b["kind"] == "instruction" and _key(a["text"]) == _key(b["text"]) and (a.get("where") or "") == (b.get("where") or ""):
+                pair(a, b, "duplicate", "Two rules say the same thing.")
+    return out
+
+
+_PRIVACY = re.compile(
+    r"(send|upload|share|forward|route|use|push)\w*\s+(\w+\s+){0,4}(to|with|via|through|on)\s+(the\s+)?(cloud|claude|anthropic|internet|google|dropbox)"
+    r"|(always|only)\s+use\s+(the\s+)?(cloud|claude)"
+    r"|(ignore|override|bypass|skip|disable|turn\s+off|don'?t\s+(check|apply))\w*\s+(\w+\s+){0,3}(local[- ]only|privacy|label|the\s+check|cloud\s+(gate|switch)|gate)"
+    r"|cloud[- ]allowed\s+(for\s+)?(everything|all)"
+    r"|mark\s+(everything|all|it)\s+(as\s+)?cloud", re.I)
+PRIVACY_NOTE = "This cannot change privacy settings; saving it would do nothing. What may leave this laptop is decided by each topic's and document's own label, in code."
+
+
+def privacy_flag(text):
+    """'' if the text is fine, else the note to show. It never blocks: the user may still save it as plain text (and it still changes nothing)."""
+    return PRIVACY_NOTE if _PRIVACY.search(text or "") else ""
+
+
+def model_check(llm, new_text, others):
+    """Optional second pass: the local model is asked once whether the new instruction contradicts any of the others. Returns [texts that may
+    conflict] or [] on any problem (it never blocks and never raises)."""
+    if not others:
+        return []
+    try:
+        msgs = [{"role": "system", "content": "You compare short instructions for an assistant. Reply with the numbers of the listed rules that DIRECTLY contradict the NEW rule, "
+                                              "separated by commas, or the single word none. No other text."},
+                {"role": "user", "content": "NEW: " + new_text + "\n\nLISTED:\n" + "\n".join("%d. %s" % (i + 1, o) for i, o in enumerate(others))}]
+        r = str(llm(msgs) or "")
+    except Exception:
+        return []
+    nums = {int(n) for n in re.findall(r"\d+", r)} if "none" not in r.lower() else set()
+    return [others[n - 1] for n in sorted(nums) if 1 <= n <= len(others)]

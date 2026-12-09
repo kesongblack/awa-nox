@@ -15,7 +15,19 @@ const t = reactive({ text: "", topic: "", where: "", res: null, busy: false });
 
 async function load() { try { data.value = await api("/api/teach"); err.value = ""; } catch (e) { err.value = e.message; } }
 async function call(action, body) { try { data.value = await api("/api/teach/" + action, body); err.value = ""; } catch (e) { notify(e.message); } }
-async function addEverywhere() { const x = draft.value.trim(); if (!x) return; await call("everywhere-add", { text: x }); draft.value = ""; }
+const issues = ref([]);
+async function addEverywhere() {
+  const x = draft.value.trim(); if (!x) return;
+  let c;
+  try { c = await api("/api/teach/check", { text: x, scope: "everywhere", model: true }); } catch (e) { c = { conflicts: [], privacy: "", may_conflict: [] }; }
+  if (c.privacy && !(await ask(c.privacy + "\n\nSave it anyway, as plain text?", { ok: "Save anyway", title: "Privacy" }))) return;
+  if (c.conflicts.length && !(await ask("A rule already says that. Save a second copy?", { ok: "Save", title: "Duplicate" }))) return;
+  if (c.may_conflict.length && !(await ask("This may conflict with:\n\n" + c.may_conflict.join("\n") + "\n\nSave anyway?", { ok: "Save anyway", title: "May conflict" }))) return;
+  await call("everywhere-add", { text: x }); draft.value = "";
+}
+async function lookAtEverything() { try { issues.value = (await api("/api/teach/check", {})).conflicts; if (!issues.value.length) notify("No conflicts found."); } catch (e) { err.value = e.message; } }
+const textOf = id => { const e = (data.value && data.value.entries.find(x => x.id === id)) || null; return e ? (e.text || e.phrase || (e.alias && e.alias.name) || id) : id; };
+async function disableOlder(c) { await call("entry-update", { id: c.ids[0], enabled: false }); await lookAtEverything(); }
 async function removeEverywhere(r) { if (await ask("Remove this Everywhere rule for all workspaces?\n\n" + r.text, { ok: "Remove", danger: true })) await call("everywhere-remove", { id: r.id }); }
 async function runTest() {
   if (!t.text.trim()) return;
@@ -44,6 +56,12 @@ onMounted(load);
         <button class="mini" @click="removeEverywhere(r)">Remove</button>
       </div>
       <div style="display:flex;gap:8px;margin-top:6px"><input v-model="draft" style="flex:1" placeholder="e.g. Always write in plain, friendly English" maxlength="300" @keydown.enter="addEverywhere" /><button class="mini" :disabled="!draft.trim()" @click="addEverywhere">Add</button></div>
+    </div>
+    <div style="margin:6px 0"><button class="mini" @click="lookAtEverything">Check for conflicts</button></div>
+    <div v-for="c in issues" :key="c.ids.join()" class="card" style="margin:6px 0;border-color:var(--warn,#c80)">
+      <b>⚠ {{ c.message }}</b>
+      <div class="hint">Older: {{ textOf(c.ids[0]) }}<br />Newer: {{ textOf(c.ids[1]) }}</div>
+      <button class="mini" @click="issues = issues.filter(x => x !== c)">Keep both</button> <button class="mini" @click="disableOlder(c)">Disable older</button>
     </div>
     <div class="hint">This workspace's own rules (a pill shows Workspace or the topic):</div>
     <NoxRules />

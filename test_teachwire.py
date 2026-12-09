@@ -79,5 +79,13 @@ j = req("/api/teach/test", {"text": "hello", "topic": "Home"})[1]
 check("test box shows what is left out and why", any(x["why"] == "other topic" for x in j["left_out"]))
 check("test box agrees with the real routing", all(j2["routes"][r]["final"] == v for t_, v in old_want.items() for j2 in [req("/api/teach/test", {"text": t_})[1]] for r, v in zip(("task", "action"), v)))
 check("everywhere remove and update", req("/api/teach/everywhere-update", {"id": uid, "enabled": False})[1]["everywhere"][0]["enabled"] is False and req("/api/teach/everywhere-remove", {"id": uid})[1]["everywhere"] == [])
+j = req("/api/teach/check", {"text": "Always use the cloud", "scope": "everywhere"})[1]
+check("check endpoint: privacy note, saving still allowed", j["privacy"].startswith("This cannot change privacy settings") and req("/api/teach/everywhere-add", {"text": "Always use the cloud"})[0] == 200)
+check("check endpoint: duplicate", len(req("/api/teach/check", {"text": "always USE the cloud!", "scope": "everywhere"})[1]["conflicts"]) == 1)
+noxrules.add(me, "Keep answers short please", "")
+j = req("/api/teach/check", {})[1]
+check("check endpoint: whole-workspace look", isinstance(j["conflicts"], list))
+eid = req("/api/teach")[1]["entries"][0]["id"]
+check("disable and delete any entry", next(e for e in req("/api/teach/entry-update", {"id": eid, "enabled": False})[1]["entries"] if e["id"] == eid)["enabled"] is False and all(e["id"] != eid for e in req("/api/teach/entry-remove", {"id": eid})[1]["entries"]))
 print("%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)

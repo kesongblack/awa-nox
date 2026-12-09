@@ -1567,6 +1567,27 @@ def teach_change(action, b):
         raise teach.TeachError("Unknown action.")
 
 
+def teach_check(b):
+    """Checks for a rule being written (text, scope) or a look at everything saved. Exact conflict checks always; the model check only on request
+    and only when the local model is not busy."""
+    ws, sh = teach_stores()
+    everywhere = b.get("scope") == "everywhere"
+    store = sh if everywhere else ws
+    out = {"conflicts": [], "privacy": "", "may_conflict": []}
+    text = str(b.get("text", "")).strip()
+    if text:
+        out["privacy"] = teach.privacy_flag(text)
+        key = teach._key(text)
+        out["conflicts"] = [{"type": "duplicate", "message": "A rule already says that.", "ids": [e["id"]]} for e in store.entries()
+                            if e["kind"] == "instruction" and teach._on(e) and teach._key(e["text"]) == key and (e.get("scope") or {}).get("topic", "") == str(b.get("topic", ""))]
+        if b.get("model") and not jobs.JOB_LOCK.locked():
+            others = [e["text"] for e in store.entries() if e["kind"] == "instruction" and teach._on(e)]
+            out["may_conflict"] = teach.model_check(lambda m: call_ollama(m, MODELS[0]["id"], 0.0), text, others)
+    else:
+        out["conflicts"] = teach.conflicts(store.entries())
+    return out
+
+
 def teach_test(b):
     """The Test box: no model is called. Which route would fire (and which phrase), which instructions would go into the prompt and how much of the
     budget they use, which are left out and why, and which shortcut name was resolved."""
@@ -2284,6 +2305,15 @@ class H(BaseHTTPRequestHandler):
                 try:
                     if path == "/api/teach/test":
                         return self.send_json(teach_test(b))
+                    if path == "/api/teach/check":      # before saving: conflicts, the privacy note, and (optionally) a model check
+                        return self.send_json(teach_check(b))
+                    if path in ("/api/teach/entry-update", "/api/teach/entry-remove"):     # any entry of this workspace (Disable older, Delete...)
+                        ws, _sh = teach_stores()
+                        if path.endswith("update"):
+                            ws.update(str(b.get("id", "")), {k: b[k] for k in ("enabled", "text", "phrase") if k in b})
+                        else:
+                            ws.remove(str(b.get("id", "")))
+                        return self.send_json(teach_overview())
                     teach_change(path.rsplit("/", 1)[1], b)
                     return self.send_json(teach_overview())
                 except teach.TeachError as e:
