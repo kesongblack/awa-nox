@@ -1,4 +1,5 @@
 <script setup>
+const props = defineProps({ part: { type: String, default: "all" } });   // all | rules | suggested | told (Teach Nox shows the parts on different tabs)
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { api, runJob } from "../api";
 import { ask } from "../lib/dialogs";
@@ -188,6 +189,7 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
 </script>
 
 <template>
+  <template v-if="part === 'all' || part === 'rules'">
   <div class="meta" style="margin:0 0 10px;display:block">Standing instructions Nox follows. Each rule applies in one place (or everywhere) and takes effect on the next message. Switch a rule off to pause it without losing it. This isn't training, and the fixed checks always apply: Nox shows every change on a card and waits for your Accept, and never says something changed when it didn't. A rule that asks otherwise is refused.</div>
 
   <!-- ===== The rule list ===== -->
@@ -265,6 +267,9 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
     <div v-if="err" class="err" style="margin-top:6px">{{ err }}</div>
   </div>
 
+  </template>
+
+  <template v-if="part === 'all' || part === 'suggested'">
   <!-- ===== Weekly review ===== -->
   <h3 id="nox-review" class="sh">Weekly review <span v-if="rvRows.length" class="rbadge">{{ rvRows.length }} waiting</span></h3>
   <div v-if="rv" class="topic" style="padding:12px 14px">
@@ -334,6 +339,9 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
     </div>
   </div>
 
+  </template>
+
+  <template v-if="part === 'all' || part === 'told'">
   <!-- ===== What Nox is told (read-only) ===== -->
   <h3 id="nox-told" class="sh">What Nox is told</h3>
   <div class="topic" style="padding:12px 14px">
@@ -347,6 +355,7 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
       </details>
     </template>
   </div>
+  </template>
 </template>
 
 <style scoped>

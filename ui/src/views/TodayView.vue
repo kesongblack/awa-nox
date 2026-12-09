@@ -13,12 +13,7 @@ const jobs = useJobs();
 const ui = useUi();
 const editing = ref(null);
 const bk = ref(null);
-const review = ref(null);     // Nox's weekly review: suggestions waiting for a yes/no
-onMounted(() => { app.load().catch(() => {}); jobs.load(); api("/api/backup/status").then(s => { bk.value = s; }).catch(() => {}); api("/api/nox/review").then(s => { review.value = s; }).catch(() => {}); });
-function openReview() {     // Settings loads its parts in steps, so scroll a few times until the section has settled
-  app.openSettings("rules");
-  for (const ms of [150, 500, 1000, 1600]) setTimeout(() => document.getElementById("nox-review")?.scrollIntoView({ block: "start" }), ms);
-}
+onMounted(() => { app.load().catch(() => {}); jobs.load(); api("/api/backup/status").then(s => { bk.value = s; }).catch(() => {}); });
 // a backup that never ran, failed, or is more than a day and a half old is worth knowing about
 const backupWarn = computed(() => {
   const b = bk.value;
@@ -55,11 +50,6 @@ const last = j => (j.runs || [])[0];
   <div v-if="backupWarn" class="topic" style="padding:12px 14px;margin-bottom:10px;border-color:var(--hi)">
     <b style="font-weight:600">⚠ {{ backupWarn }}</b>
     <div class="acts" style="margin-top:8px"><button class="mini" @click="app.openSettings('backup')">Open Settings</button></div>
-  </div>
-  <div v-if="review && review.pending && review.pending.length" class="topic" style="padding:12px 14px;margin-bottom:10px">
-    <b style="font-weight:600">🦉 Nox's weekly review: {{ review.pending.length }} suggestion{{ review.pending.length === 1 ? "" : "s" }} waiting</b>
-    <div class="meta">From the places you corrected Nox this week. Nothing changes until you accept.</div>
-    <div class="acts" style="margin-top:8px"><button class="mini" @click="openReview">Look at them</button></div>
   </div>
   <div v-if="!app.pinSet && !hideLock" class="topic" style="padding:12px 14px;margin-bottom:10px;border-color:var(--hi)">
     <b style="font-weight:600">🔓 The app has no PIN.</b>

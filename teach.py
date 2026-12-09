@@ -467,7 +467,7 @@ def apply_rules(store, rules):
     for rid, r in new.items():
         ch = {"text": r["text"], "enabled": r.get("on") is not False, "where": r.get("where", ""), "scope": {"workspace": store.workspace, **({"topic": r["scope"]} if r.get("scope") else {})}}
         if rid not in cur:
-            store.add(dict(ch, kind="instruction", id=rid, quote=r.get("quote", "")), source="suggested" if r.get("source") == "accepted" else "user", keep_id=True)
+            store.add(dict(ch, kind="instruction", id=rid, quote=r.get("quote", "")), source="suggested" if r.get("source") in ("accepted", "suggested") else "user", keep_id=True)
         elif (cur[rid]["text"], cur[rid]["scope"], cur[rid]["where"], cur[rid]["on"]) != (r["text"], r.get("scope", ""), r.get("where", ""), r.get("on") is not False):
             store.update(rid, ch)
 

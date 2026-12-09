@@ -47,7 +47,7 @@ onMounted(load);
 <template>
   <h3 id="set-teach" class="sh">Teach Nox <span v-if="wsx.current" class="meta" style="margin:0">· {{ wsx.current.name }}</span></h3>
   <div class="seg" role="tablist" aria-label="Teach Nox" style="margin:6px 0 10px">
-    <button v-for="o in [['rules', 'Rules'], ['routing', 'Routing words'], ['history', 'History'], ['test', 'Test']]" :key="o[0]" role="tab" :aria-selected="tab === o[0]" :class="{ on: tab === o[0] }" @click="tab = o[0]">{{ o[1] }}</button>
+    <button v-for="o in [['rules', 'Rules'], ['routing', 'Routing words'], ['suggested', 'Suggested'], ['history', 'History'], ['test', 'Test']]" :key="o[0]" role="tab" :aria-selected="tab === o[0]" :class="{ on: tab === o[0] }" @click="tab = o[0]">{{ o[1] }}</button>
   </div>
   <div v-if="err" class="err">{{ err }}</div>
 
@@ -76,10 +76,16 @@ onMounted(load);
         <button class="mini" @click="nudge(e, 'disable')">Disable</button><button class="mini" @click="nudge(e, 'delete')">Delete</button><button class="mini" @click="data.unused = data.unused.filter(x => x !== e.id)">Keep</button></div>
     </div>
     <div class="hint">This workspace's own rules (a pill shows Workspace or the topic):</div>
-    <NoxRules />
+    <NoxRules part="rules" />
   </template>
 
   <RoutingWords v-else-if="tab === 'routing'" />
+
+  <template v-else-if="tab === 'suggested'">
+    <div class="hint">Suggestions from this workspace's chats only (never the venting chat). Nothing is saved until you accept; accepted ones are marked as suggested.</div>
+    <NoxRules part="suggested" />
+    <NoxRules part="told" />
+  </template>
 
   <template v-else-if="tab === 'history'">
     <div class="hint">Every change to this workspace's rules, newest first. Undo can itself be undone. Deleted entries can be brought back for 90 days.</div>
