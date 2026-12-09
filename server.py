@@ -26,7 +26,7 @@ import dio  # noqa: E402  (diagrams: the model describes, AWA lays out and write
 import oo  # noqa: E402  (ONLYOFFICE editor running on this laptop: real layout editing)
 import preview  # noqa: E402  (Office change previews and PDF export, through the real Office apps)
 import filing  # noqa: E402  (new documents also go into Files/<workspace>/<topic>/<meeting>)
-import filelib  # noqa: E402  (the Files page: recent files and chat uploads, read-only)
+import filelib  # noqa: E402  (the Files page: recent files, read-only)
 import dropbox  # noqa: E402  (the Files tab: one drop folder, nothing outside it)
 import github  # noqa: E402  (read-only clones of GitHub repositories into the projects folder)
 import gworkspace  # noqa: E402  (Google Drive, Docs, Sheets and Calendar: read first, changes only as proposals you accept)
@@ -641,13 +641,13 @@ DIAGRAM_PROMPT = ("You turn a description into a diagram. Reply with ONLY one JS
 
 
 def make_diagram(topic, conv, name, description, model=None):
-    """Asks the local model for a description of the diagram, then writes a draw.io file into the uploads folder and records it in the chat."""
+    """Asks the local model for a description of the diagram, then writes a draw.io file into the topic's folder and records it in the chat."""
     model = model if model in {m["id"] for m in MODELS} else MODELS[0]["id"]
     name = safe_name(name or "Diagram")[:60] or "Diagram"
     raw = call_ollama([{"role": "system", "content": DIAGRAM_PROMPT}, {"role": "user", "content": description}], model, 0.2)
     spec = dio.clean_spec(dio.parse_spec(raw))
     xml = dio.to_drawio(spec, name)
-    d = files.upload_dir()
+    d = filing.upload_folder(WS(), topic) or files.upload_dir()
     target, n = d / (name + ".drawio"), 1
     while target.exists():
         n += 1
@@ -2073,7 +2073,7 @@ class H(BaseHTTPRequestHandler):
             return self.send_json(MEET.get(mid) or {"state": "unknown"})
         if path == "/api/claude/status":
             return self.send_json(claude_code.status())
-        if path == "/api/files/library":     # the Files page: recent files and chat uploads (read-only listing)
+        if path == "/api/files/library":     # the Files page: recent files (read-only listing)
             return self.send_json(filelib.listing())
         if path in ("/api/drop/list", "/api/drop/download"):
             from urllib.parse import urlparse, parse_qs
@@ -2293,8 +2293,11 @@ class H(BaseHTTPRequestHandler):
                 n = int(self.headers.get("Content-Length") or 0)
                 if n > files.MAX_UPLOAD:
                     return self.send_json({"error": "That file is larger than %d MB." % (files.MAX_UPLOAD // 1024 // 1024)}, 413)
-                name = (parse_qs(urlparse(self.path).query).get("name") or [""])[0]
-                return self.send_json(files.save_upload(name, self.rfile.read(n)))
+                q = parse_qs(urlparse(self.path).query)
+                name = (q.get("name") or [""])[0]
+                topic = (q.get("topic") or [""])[0]
+                topic = topic if any(t["name"] == topic for t in load_topics()) else ""
+                return self.send_json(files.save_upload(name, self.rfile.read(n), filing.upload_folder(WS(), topic)))
             b = self.body()
             if self._rec and (re.sub(r"[^a-z0-9]", "", str(b.get("id", "")).lower()) != self._rec[0] or b.get("topic") != self._rec[1]):
                 return self.send_json({"error": "locked"}, 401)      # a recording pass covers only its own recording

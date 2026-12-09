@@ -5,6 +5,7 @@ What is saved, into C:\\Users\\<you>\\AWA-backup:
                                logs. (Meeting audio is kept separately, below, because it is large and never changes.)
   audio/                       every meeting recording, copied once and never overwritten or deleted
   uploads/                     the files you uploaded from your phone (the upload folder, wherever you moved it)
+  files/                       the Files folder (AWA-Drop): your folders, uploads and the Word copies of documents; never deleted from
   backup-status.json           when the last backup ran and whether it worked (the app shows a warning if it is old or failed)
 Daily archives are kept for 14 days, plus each Sunday's for 8 weeks.
 NOT saved: models and other downloads (they can be downloaded again), the program files (kept in your Windows project folder), and the
@@ -100,6 +101,18 @@ def upload_dir():
         return None
 
 
+def drop_dir():
+    """The Files folder. A copy of the data (a test) is never paired with the real Files folder."""
+    try:
+        if not os.environ.get("AWA_DROP") and DATA != Path.home() / "AWA-data":
+            return None
+        import dropbox, files
+        files.init(DATA)
+        return dropbox.path()
+    except Exception:
+        return None
+
+
 def prune():
     now = time.time()
     for a in DEST.glob("AWA-data-*.tar.gz"):
@@ -132,11 +145,13 @@ def main():
                 copied_audio += 1
         ud = upload_dir()
         un, usize = copy_new(ud, DEST / "uploads") if ud and ud.exists() else (0, 0)
+        dd = drop_dir()
+        dn = copy_new(dd, DEST / "files")[0] if dd and dd.exists() else 0
         prune()
         audio_total = sum(1 for _ in (DEST / "audio").rglob("audio.*")) if (DEST / "audio").exists() else 0
         status.update(ok=True, archive=out.name, size=out.stat().st_size, files=nfiles, audio_files=audio_total, audio_new=copied_audio,
-                      uploads_new=un, source_files=len(keep), audio_source_files=len(audio))
-        line = "backup ok: %s (%d files, %.1f KB), audio: %d recording(s) (%d new), uploads: %d new" % (out.name, nfiles, out.stat().st_size / 1024, audio_total, copied_audio, un)
+                      uploads_new=un, files_new=dn, source_files=len(keep), audio_source_files=len(audio))
+        line = "backup ok: %s (%d files, %.1f KB), audio: %d recording(s) (%d new), uploads: %d new, Files folder: %d new" % (out.name, nfiles, out.stat().st_size / 1024, audio_total, copied_audio, un, dn)
     except Exception as e:
         status["error"] = str(e)[:300]
         line = "BACKUP FAILED: " + status["error"]

@@ -158,7 +158,7 @@ async function onPicked(e) {
 async function uploadOne(f) {
   say("Uploading " + f.name + "…");
   try {
-    const r = await uploadFile(f);
+    const r = await uploadFile(f, app.chatTopic);
     setFile({ name: r.name, path: r.path });
     say(READ_ONLY.test(r.name) ? "Uploaded “" + r.name + "”. Ask a question about it." : "Uploaded “" + r.name + "”. Say what to change in it.");
   } catch (er) { say(er.message); }

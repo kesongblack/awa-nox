@@ -25,10 +25,10 @@ export async function api(path, body) {
   return j;
 }
 
-// Send a file chosen on the phone to the laptop's upload folder. Returns { path, name, size }.
-export async function uploadFile(file) {
+// Send a file chosen on the phone to the laptop, into the topic's folder in Files. Returns { path, name, size }.
+export async function uploadFile(file, topic) {
   let r;
-  try { r = await fetch("/api/upload?name=" + encodeURIComponent(file.name), { method: "POST", body: file }); }
+  try { r = await fetch("/api/upload?name=" + encodeURIComponent(file.name) + "&topic=" + encodeURIComponent(topic || ""), { method: "POST", body: file }); }
   catch (e) { throw new Error(NO_REACH); }
   const j = await r.json();
   if (locked(r, j)) throw new Error("The app is locked. Enter your PIN.");

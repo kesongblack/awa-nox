@@ -7,7 +7,6 @@ import { api } from "../api";
 import { useApp } from "../stores/app";
 import { useUi } from "../stores/ui";
 import { remember } from "../lib/viewcache";
-import { wsUrl } from "../lib/workspace";
 
 // Files: one drop folder on the laptop (C:\Users\...\AWA-Drop). Upload, browse, make folders, rename, move, download.
 // Nothing outside that folder can be reached. Deleting moves a file to a hidden trash folder inside it.
@@ -24,20 +23,15 @@ async function go(path) {
 }
 onMounted(() => go(""));
 
-// Below the drop folder: the newest files from all its folders, and files uploaded in chats.
-const lib = ref(null), libErr = ref(""), find = ref(""), all = ref({});
+// Below the drop folder: the newest files from all its folders.
+const lib = ref(null), libErr = ref(""), find = ref(""), more = ref(false);
 const FIRST = 8;
 async function loadLib() { libErr.value = ""; try { lib.value = await api("/api/files/library"); } catch (e) { libErr.value = e.message; } }
-const sections = computed(() => {
-  if (!lib.value) return [];
+const matches = computed(() => {
   const q = find.value.trim().toLowerCase();
-  const match = s => !q || s.toLowerCase().includes(q);
-  return [
-    { id: "recent", title: "Recent files", empty: "No files yet.", rows: lib.value.recent.filter(x => match(x.name + " " + x.folder)) },
-    { id: "uploads", title: "Uploaded in chats", empty: "Nothing uploaded in chats yet.", rows: lib.value.uploads.filter(x => match(x.name)) },
-  ].map(s => ({ ...s, count: s.rows.length, rows: q || all.value[s.id] ? s.rows : s.rows.slice(0, FIRST) }));
+  return (lib.value ? lib.value.recent : []).filter(x => !q || (x.name + " " + x.folder).toLowerCase().includes(q));
 });
-const upHref = x => wsUrl("/api/file/download?path=" + encodeURIComponent(x.abs));
+const shown = computed(() => find.value.trim() || more.value ? matches.value : matches.value.slice(0, FIRST));
 const dropHref = x => "/api/drop/download?path=" + encodeURIComponent(x.path);
 const refresh = () => go(d.value ? d.value.path : "");     // Nox just changed files (an accepted batch)
 onMounted(() => window.addEventListener("awa-files-changed", refresh));
@@ -90,7 +84,7 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 <template>
   <div class="files" @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="onDrop">
     <div v-if="over" class="dropzone"><div>Drop to upload into this folder</div></div>
-    <div class="meta" style="margin:0 0 8px">Your folders on the laptop. Your newest files and chat uploads are listed below them.</div>
+    <div class="meta" style="margin:0 0 8px">Your folders on the laptop. Your newest files are listed below them.</div>
     <template v-if="d">
       <div class="crumbs">
         <button class="mini" @click="go('')">Files</button>
@@ -122,26 +116,15 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 
       <template v-if="d.parent === null">
         <div v-if="libErr" class="err">{{ libErr }}</div>
-        <input v-if="lib && lib.recent.length + lib.uploads.length > FIRST" v-model="find" class="find" type="search" placeholder="Find a recent file or upload…" />
-        <template v-for="s in sections" :key="s.id">
-          <h3 class="sec">{{ s.title }}</h3>
-          <template v-if="s.id === 'recent'">
-            <div v-for="x in s.rows" :key="x.path" class="hrow">
-              <div class="hmain" @click="isAudio(x.name) ? download(x) : app.openFile(x.abs, 'files')"><b>{{ isAudio(x.name) ? "🎧" : "📄" }} {{ x.name }}</b><div class="meta">{{ x.folder ? x.folder.split("/").join(" › ") : "Files" }} · {{ dt(x.mtime) }}</div></div>
-              <button v-if="/\.(docx|xlsx|pptx|drawio)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
-              <a class="mini" :href="dropHref(x)" download>Download</a>
-            </div>
-          </template>
-          <template v-else>
-            <div v-for="x in s.rows" :key="x.abs" class="hrow">
-              <div class="hmain" @click="app.openFile(x.abs, 'files')"><b>📎 {{ x.name }}</b><div class="meta">{{ kb(x.size) }} · {{ dt(x.mtime) }}</div></div>
-              <button v-if="/\.(docx|xlsx|pptx|drawio)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
-              <a class="mini" :href="upHref(x)" download>Download</a>
-            </div>
-          </template>
-          <div v-if="!s.count" class="meta">{{ find ? "Nothing matches." : s.empty }}</div>
-          <button v-if="s.count > s.rows.length" class="mini" @click="all[s.id] = true">Show more</button>
-        </template>
+        <h3 class="sec">Recent files</h3>
+        <input v-if="lib && lib.recent.length > FIRST" v-model="find" class="find" type="search" placeholder="Find a recent file…" />
+        <div v-for="x in shown" :key="x.path" class="hrow">
+          <div class="hmain" @click="isAudio(x.name) ? download(x) : app.openFile(x.abs, 'files')"><b>{{ isAudio(x.name) ? "🎧" : "📄" }} {{ x.name }}</b><div class="meta">{{ x.folder ? x.folder.split("/").join(" › ") : "Files" }} · {{ dt(x.mtime) }}</div></div>
+          <button v-if="/\.(docx|xlsx|pptx|drawio)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
+          <a class="mini" :href="dropHref(x)" download>Download</a>
+        </div>
+        <div v-if="lib && !matches.length" class="meta">{{ find ? "Nothing matches." : "No files yet." }}</div>
+        <button v-if="matches.length > shown.length" class="mini" @click="more = true">Show more</button>
       </template>
     </template>
     <div v-else-if="err" class="err">{{ err }}</div>
@@ -163,5 +146,5 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 .hrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .hrow .hmain { flex: 1; min-width: 140px; }
 .sec { margin: 20px 0 6px; font-size: 1em; font-weight: 600; }
-.find { width: 100%; margin-top: 16px; }
+.find { width: 100%; margin: 4px 0 8px; }
 </style>

@@ -95,6 +95,22 @@ def _folder(ws, topic, name):
     return folder
 
 
+def upload_folder(ws, topic):
+    """Where something uploaded or drawn in a chat goes: Files/<workspace>/<topic>, or <workspace>/Uploads without a topic.
+    None = use the upload folder as before (you chose one in Settings, or this is a test copy of the data)."""
+    try:
+        if files.load_settings().get("upload_dir") or _drop_root() is None:
+            return None
+        parts = [_folder_name(ws.record().get("name") or "Current job", "Current job"),
+                 _folder_name(short_topic(topic), "Topic") if topic else "Uploads"]
+        folder = dropbox.resolve("/".join(parts), must_exist=False)
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+    except (OSError, ValueError, KeyError) as e:
+        print("filing: no topic folder for an upload: %s" % e, flush=True)
+        return None
+
+
 def _unused(folder, name, suffix):
     target, n = folder / (name + suffix), 1
     while target.exists():

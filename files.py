@@ -185,8 +185,8 @@ def set_upload_dir(path, move=True):
     return {"upload_dir": str(new), "moved": moved}
 
 
-def save_upload(name, data):
-    """Stores an uploaded file in the upload folder after checking its type, size and content. Returns its path."""
+def save_upload(name, data, folder=None):
+    """Stores an uploaded file in `folder` (or the upload folder) after checking its type, size and content. Returns its path."""
     if len(data) > MAX_UPLOAD:
         raise ValueError("That file is larger than %d MB." % (MAX_UPLOAD // 1024 // 1024))
     base = re.sub(r"[^\w .()\-]", "", Path(str(name or "").replace("\\", "/")).name).strip(" .")
@@ -202,7 +202,8 @@ def save_upload(name, data):
         raise ValueError("That doesn't look like a real %s file." % ext)
     if ext in (".md", ".txt") and b"\x00" in data:
         raise ValueError("That doesn't look like a text file.")
-    d = upload_dir()
+    d = Path(folder) if folder else upload_dir()
+    d.mkdir(parents=True, exist_ok=True)
     target = d / base
     n = 1
     while target.exists():
