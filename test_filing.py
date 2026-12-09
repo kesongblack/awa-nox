@@ -66,5 +66,14 @@ check("other files keep the topic's label", filing.file_label(drop / "plan.docx"
 check("topic without brackets and odd characters", filing.short_topic("Home / Admin") == "Home / Admin" and filing._folder_name("Home / Admin", "x") == "Home   Admin")
 check("the app can open the copy", files.read_file(str(mine))["text"].find("one") >= 0)
 
+sound = tmp / "audio.webm"
+sound.write_bytes(b"sound")
+server.write_doc(T, "Meeting - Standup 2026-12-10 2", "local-only", "x")
+r = filing.recording(server.WS(), T, "Meeting - Standup 2026-12-10 2", sound)
+check("recording goes beside its transcript", r == "Current job/PDMS/Standup/Meeting - Standup 2026-12-10 2.webm" and (drop / r).read_bytes() == b"sound")
+(drop / r).unlink()
+check("filed once only: a removed recording is not brought back", filing.recording(server.WS(), T, "Meeting - Standup 2026-12-10 2", sound) is None and not (drop / r).exists())
+check("the original recording is untouched", sound.read_bytes() == b"sound")
+
 print("test_filing: %d passed, %d failed" % (ok, bad))
 raise SystemExit(1 if bad else 0)

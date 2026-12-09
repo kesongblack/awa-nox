@@ -81,6 +81,7 @@ const cancelMove = () => { moving.value = null; picker.value = null; };
 const download = x => { const a = document.createElement("a"); a.href = "/api/drop/download?path=" + encodeURIComponent(x.path); a.download = x.name; document.body.appendChild(a); a.click(); a.remove(); };
 const fileMenu = x => [{ label: "Download", run: () => download(x) }, { label: "Rename", run: () => rename(x) }, { label: "Move", run: () => startMove(x) }, { label: "Delete", danger: true, run: () => remove(x) }];
 const dirMenu = x => [{ label: "Rename", run: () => rename(x) }, { label: "Move", run: () => startMove(x) }, { label: "Delete", danger: true, run: () => remove(x) }];
+const isAudio = n => /\.(webm|ogg|m4a|aac|mp3|wav|flac|mp4|opus|mka|wma)$/i.test(n);      // tapping a recording downloads it, to play on the device
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 const dt = t => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Boolean); return parts.map((p, i) => ({ name: p, path: parts.slice(0, i + 1).join("/") })); };
@@ -111,7 +112,7 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
         <RowMenu class="narrow-only" :items="dirMenu(x)" />
       </div>
       <div v-for="x in d.files" :key="x.path" class="hrow">
-        <div class="hmain" @click="app.openFile(x.abs, 'files')"><b>📄 {{ x.name }}</b><div class="meta">{{ kb(x.size) }} · {{ dt(x.mtime) }}</div></div>
+        <div class="hmain" @click="isAudio(x.name) ? download(x) : app.openFile(x.abs, 'files')"><b>{{ isAudio(x.name) ? "🎧" : "📄" }} {{ x.name }}</b><div class="meta">{{ kb(x.size) }} · {{ dt(x.mtime) }}</div></div>
         <button v-if="/\.(docx|xlsx|pptx|drawio)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
         <span class="wide-only"><a class="mini" :href="'/api/drop/download?path=' + encodeURIComponent(x.path)" download>Download</a> <button class="mini" @click="rename(x)">Rename</button> <button class="mini" @click="startMove(x)">Move</button> <button class="mini" @click="remove(x)">Delete</button></span>
         <RowMenu class="narrow-only" :items="fileMenu(x)" />

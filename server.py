@@ -1408,6 +1408,7 @@ def meeting_run(mid, topic, title, language, conv, audio, nspk=0):
         if files.load_settings().get("keep_recordings", True):
             st.update(state="finishing")
             stt.remux(audio)            # so the recording can be played and jumped around in from the transcript
+            filing.recording(WS(), topic, safe_name(name), audio)
         st.update(state="done", name=name, duration=res["duration"], language=res.get("language", ""))
         (Path(audio).parent / "segments.json").write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
         s2 = files.load_settings()

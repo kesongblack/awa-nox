@@ -1,8 +1,9 @@
 """New meeting transcripts, minutes and action items also get a Word copy in the Files folder, under
 <workspace> / <topic> / <meeting title>. The app's own document stays the master: when it changes (an edit, speaker names added after
 transcription) the copy is refreshed, unless you changed, moved or deleted the copy, which is then left alone. Documents that existed
-before are not filed. The copies are always treated as local-only. Filing never stops a document from being saved."""
-import hashlib, io, json, os, re, threading, zipfile
+before are not filed. The recording, when it is kept, is copied beside its transcript. The copies are always treated as local-only.
+Filing never stops a document from being saved."""
+import hashlib, io, json, os, re, shutil, threading, zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -81,6 +82,61 @@ def _sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def _folder(ws, topic, name):
+    parts = [_folder_name(ws.record().get("name") or "Current job", "Current job"),
+             _folder_name(short_topic(topic), "Topic"), _folder_name(meeting_title(name), "Meeting")]
+    folder = dropbox.resolve("/".join(parts), must_exist=False)
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _unused(folder, name, suffix):
+    target, n = folder / (name + suffix), 1
+    while target.exists():
+        n += 1
+        target = folder / ("%s (%d)%s" % (name, n, suffix))
+    return target
+
+
+def _load(ws):
+    try:
+        return json.loads((ws.data / RECORD).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
+def _store(ws, rec):
+    tmp = (ws.data / RECORD).with_suffix(".tmp")
+    tmp.write_text(json.dumps(rec, indent=1, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, ws.data / RECORD)
+
+
+def recording(ws, topic, name, audio):
+    """Copies a meeting's recording beside its transcript, once. Returns its path inside the Files folder, or None."""
+    try:
+        with _lock:
+            if _drop_root() is None:
+                return None
+            rec = _load(ws)
+            key = "audio:" + topic + "/" + name
+            if key in rec:
+                return None          # filed before; if you moved or deleted it, it stays that way
+            beside = rec.get(topic + "/" + name)
+            folder = dropbox.resolve(beside["path"], must_exist=False).parent if beside else None
+            if folder is None or not folder.is_dir():
+                folder = _folder(ws, topic, name)
+            target = _unused(folder, name, Path(audio).suffix.lower())
+            tmp = target.with_name(".filing.tmp")
+            shutil.copyfile(audio, tmp)
+            os.replace(tmp, target)
+            rec[key] = {"path": dropbox.rel_of(target)}
+            _store(ws, rec)
+            return rec[key]["path"]
+    except (OSError, ValueError, KeyError) as e:
+        print("filing: could not file the recording of %r: %s" % (name, e), flush=True)
+        return None
+
+
 def saved(ws, topic, name, body, is_new):
     """Called after a document is saved. Returns the copy's path inside the Files folder, or None if nothing was written."""
     if not is_meeting_doc(name):
@@ -90,22 +146,11 @@ def saved(ws, topic, name, body, is_new):
             root = _drop_root()
             if root is None:
                 return None
-            rec_path = ws.data / RECORD
-            try:
-                rec = json.loads(rec_path.read_text(encoding="utf-8"))
-            except FileNotFoundError:
-                rec = {}
+            rec = _load(ws)
             key = topic + "/" + name
             data = to_docx(body)
             if is_new:
-                parts = [_folder_name(ws.record().get("name") or "Current job", "Current job"),
-                         _folder_name(short_topic(topic), "Topic"), _folder_name(meeting_title(name), "Meeting")]
-                folder = dropbox.resolve("/".join(parts), must_exist=False)
-                folder.mkdir(parents=True, exist_ok=True)
-                target, n = folder / (name + ".docx"), 1
-                while target.exists():
-                    n += 1
-                    target = folder / ("%s (%d).docx" % (name, n))
+                target = _unused(_folder(ws, topic, name), name, ".docx")
             else:
                 old = rec.get(key)
                 if not old:
@@ -117,9 +162,7 @@ def saved(ws, topic, name, body, is_new):
             tmp.write_bytes(data)
             os.replace(tmp, target)
             rec[key] = {"path": dropbox.rel_of(target), "sha": _sha(data)}
-            t2 = rec_path.with_suffix(".tmp")
-            t2.write_text(json.dumps(rec, indent=1, ensure_ascii=False), encoding="utf-8")
-            os.replace(t2, rec_path)
+            _store(ws, rec)
             return rec[key]["path"]
     except (OSError, ValueError, KeyError) as e:
         print("filing: could not file %r: %s" % (name, e), flush=True)
