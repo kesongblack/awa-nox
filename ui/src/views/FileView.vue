@@ -45,7 +45,7 @@ async function suggest() {
 </script>
 
 <template>
-  <button class="ghost" style="margin-bottom:10px" @click="app.leaveDoc()">← {{ app.docBack === "tracker" ? "Tracker" : "Chat" }}</button>
+  <button class="ghost" style="margin-bottom:10px" @click="app.leaveDoc()">← {{ app.docBack === "tracker" ? "Tracker" : app.docBack === "files" ? "Files" : "Chat" }}</button>
   <div v-if="err" class="err">{{ err }}</div>
   <template v-else-if="f">
     <b style="font-size:18px;word-break:break-word">{{ f.name }}</b>

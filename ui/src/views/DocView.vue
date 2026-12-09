@@ -142,7 +142,7 @@ async function del() {
 </script>
 
 <template>
-  <button class="ghost" style="margin-bottom:10px" @click="app.leaveDoc()">← {{ app.docBack === "tracker" ? "Tracker" : app.docBack === "today" ? "Today" : app.docBack === "search" ? "Search" : "Chat" }}</button>
+  <button class="ghost" style="margin-bottom:10px" @click="app.leaveDoc()">← {{ app.docBack === "tracker" ? "Tracker" : app.docBack === "today" ? "Today" : app.docBack === "search" ? "Search" : app.docBack === "files" ? "Files" : "Chat" }}</button>
   <div v-if="err" class="err">{{ err }}</div>
   <template v-else-if="d">
     <div class="flex gap-2 items-center mb-2">

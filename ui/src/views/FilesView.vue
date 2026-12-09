@@ -1,12 +1,13 @@
 <script setup>
 import { ask, askText } from "../lib/dialogs";
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { registerBack } from "../lib/backnav";
 import RowMenu from "../components/RowMenu.vue";
 import { api } from "../api";
 import { useApp } from "../stores/app";
 import { useUi } from "../stores/ui";
 import { remember } from "../lib/viewcache";
+import { wsUrl } from "../lib/workspace";
 
 // Files: one drop folder on the laptop (C:\Users\...\AWA-Drop). Upload, browse, make folders, rename, move, download.
 // Nothing outside that folder can be reached. Deleting moves a file to a hidden trash folder inside it.
@@ -21,6 +22,23 @@ async function go(path) {
   try { d.value = await api("/api/drop/list?path=" + encodeURIComponent(path || "")); } catch (e) { err.value = e.message; }
 }
 onMounted(() => go(""));
+
+// Below the drop folder: documents Nox saved in topics (meetings, minutes, reports) and files uploaded in chats. Open or download only.
+const lib = ref(null), libErr = ref(""), find = ref(""), all = ref({});
+const FIRST = 8;
+async function loadLib() { try { lib.value = await api("/api/files/library"); } catch (e) { libErr.value = e.message; } }
+onMounted(loadLib);
+const sections = computed(() => {
+  if (!lib.value) return [];
+  const q = find.value.trim().toLowerCase();
+  const match = s => !q || s.toLowerCase().includes(q);
+  return [
+    { id: "documents", title: "Meetings and documents", empty: "No saved documents yet.", rows: lib.value.documents.filter(x => match(x.name + " " + x.topic + " " + x.kind)) },
+    { id: "uploads", title: "Uploaded in chats", empty: "Nothing uploaded in chats yet.", rows: lib.value.uploads.filter(x => match(x.name)) },
+  ].map(s => ({ ...s, total: s.rows.length, rows: q || all.value[s.id] ? s.rows : s.rows.slice(0, FIRST) }));
+});
+const docHref = x => wsUrl("/api/doc/download?topic=" + encodeURIComponent(x.topic) + "&name=" + encodeURIComponent(x.name));
+const upHref = x => wsUrl("/api/file/download?path=" + encodeURIComponent(x.abs));
 const refresh = () => go(d.value ? d.value.path : "");     // Nox just changed files (an accepted batch)
 onMounted(() => window.addEventListener("awa-files-changed", refresh));
 onBeforeUnmount(() => window.removeEventListener("awa-files-changed", refresh));
@@ -71,7 +89,7 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 <template>
   <div class="files" @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="onDrop">
     <div v-if="over" class="dropzone"><div>Drop to upload into this folder</div></div>
-    <div class="meta" style="margin:0 0 8px">Your drop folder on the laptop. Add files from any device, organise them here, and open them from Chat.</div>
+    <div class="meta" style="margin:0 0 8px">Your drop folder on the laptop is first. Saved meetings, documents and chat uploads are listed below it.</div>
     <template v-if="d">
       <div class="crumbs">
         <button class="mini" @click="go('')">Files</button>
@@ -100,6 +118,29 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
       </div>
       <div v-if="!d.dirs.length && !d.files.length" class="empty">Nothing here yet. Upload a file, or drag files onto this screen.</div>
       <div class="meta" style="margin-top:10px;word-break:break-all">Folder on the laptop: {{ d.root }}</div>
+
+      <template v-if="d.parent === null">
+        <div v-if="libErr" class="err">{{ libErr }}</div>
+        <input v-if="lib && lib.documents.length + lib.uploads.length > FIRST" v-model="find" class="find" type="search" placeholder="Find a document or upload…" />
+        <template v-for="s in sections" :key="s.id">
+          <h3 class="sec">{{ s.title }} <span class="meta">{{ s.total }}</span></h3>
+          <template v-if="s.id === 'documents'">
+            <div v-for="x in s.rows" :key="x.topic + '/' + x.name" class="hrow">
+              <div class="hmain" @click="app.openDocFromTask(x.topic, x.name, 'files')"><b>📝 {{ x.name }}</b><div class="meta">{{ x.kind }} · {{ x.topic }} · {{ dt(x.mtime) }}</div></div>
+              <a class="mini" :href="docHref(x)" download>Download</a>
+            </div>
+          </template>
+          <template v-else>
+            <div v-for="x in s.rows" :key="x.abs" class="hrow">
+              <div class="hmain" @click="app.openFile(x.abs, 'files')"><b>📎 {{ x.name }}</b><div class="meta">{{ kb(x.size) }} · {{ dt(x.mtime) }}</div></div>
+              <button v-if="/\.(docx|xlsx|pptx|drawio)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
+              <a class="mini" :href="upHref(x)" download>Download</a>
+            </div>
+          </template>
+          <div v-if="!s.total" class="meta">{{ find ? "Nothing matches." : s.empty }}</div>
+          <button v-if="s.total > s.rows.length" class="mini" @click="all[s.id] = true">Show all {{ s.total }}</button>
+        </template>
+      </template>
     </template>
     <div v-else-if="err" class="err">{{ err }}</div>
 
@@ -119,4 +160,6 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 .filebtn { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
 .hrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .hrow .hmain { flex: 1; min-width: 140px; }
+.sec { margin: 20px 0 6px; font-size: 1em; font-weight: 600; }
+.find { width: 100%; margin-top: 16px; }
 </style>
