@@ -11,6 +11,7 @@ import json, re, secrets, threading, time
 from pathlib import Path
 
 import files
+import workspace
 
 MAX_CHARS = 30000        # all the data given to the model (about 8,000 tokens: keeps the small model fast and accurate)
 PER_SOURCE = 12000
@@ -24,7 +25,7 @@ _state = threading.Lock()
 
 # ---------- storage ----------
 def _path(srv):
-    return srv.DATA / "jobs.json"
+    return workspace.ctx_for(srv).jobs_file()
 
 
 def load(srv):
@@ -168,7 +169,7 @@ def gather(srv, job):
                 cutoff = (now - dt.timedelta(days=src["days"])).strftime("%Y-%m-%dT%H:%M:%S")
                 names = {tp["name"] for tp in _scope_topics(srv, job, src)}
                 lines = []
-                p = srv.DATA / "completions.jsonl"
+                p = workspace.ctx_for(srv).completions()
                 for l in (p.read_text(encoding="utf-8").splitlines() if p.exists() else []):
                     try:
                         r = json.loads(l)

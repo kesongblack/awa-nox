@@ -14,6 +14,8 @@ import secrets
 import time
 from pathlib import Path
 
+import workspace
+
 FILE_NAME = "nox-rules.json"
 MAX_RULES = 100            # stored
 MAX_LEN = 300              # characters in one rule
@@ -27,7 +29,7 @@ _STOP = set("the a an and or to of in on for with at by from is are be it this t
 
 
 def _path(srv):
-    return Path(srv.DATA) / FILE_NAME
+    return workspace.ctx_for(srv).rules_file()
 
 
 def load(srv):
@@ -270,7 +272,7 @@ def _gather(srv, limit=40):
             take(jl(p), where)
     try:
         for tp in srv.load_topics():
-            cd = Path(srv.DATA) / "topics" / srv.slug(tp["name"]) / "chats"
+            cd = workspace.ctx_for(srv).chats_dir(srv.slug(tp["name"]))
             if cd.exists():
                 for p in sorted(cd.glob("chat*.jsonl")):
                     take(jl(p), "topic " + tp["name"])

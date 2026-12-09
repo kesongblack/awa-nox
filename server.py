@@ -41,6 +41,8 @@ import persona  # noqa: E402  (the assistant's personality, local chat only)
 import jobs  # noqa: E402  (scheduled jobs: reports written on a schedule by the local model)
 import speakers  # noqa: E402  (Stage 5: who said what, local)
 import live  # noqa: E402  (Stage 5: live transcription while a meeting is being recorded)
+import workspace  # noqa: E402  (the one place that knows where a workspace keeps its data)
+WS = workspace.workspace_ctx  # WS() = the paths of the current workspace (step 1: always the one existing data folder)
 DATA = Path(os.environ.get("AWA_DATA", Path.home() / "AWA-data"))
 files.init(DATA)
 AUTH = auth.Auth(DATA)
@@ -128,22 +130,23 @@ def render_tasks(topics):
 
 
 def load_topics():
-    p = DATA / "TASKS.md"
+    p = WS().tasks_file()
     if not p.exists():
         return []
     return parse_tasks(p.read_text(encoding="utf-8"))
 
 
 def save_topics(topics):
-    DATA.mkdir(parents=True, exist_ok=True)
-    p = DATA / "TASKS.md"
+    w = WS()
+    w.data.mkdir(parents=True, exist_ok=True)
+    p = w.tasks_file()
     if p.exists():
-        (DATA / "TASKS.md.prev").write_text(p.read_text(encoding="utf-8"), encoding="utf-8")
-    tmp = DATA / "TASKS.md.tmp"
+        w.tasks_prev().write_text(p.read_text(encoding="utf-8"), encoding="utf-8")
+    tmp = w.tasks_tmp()
     tmp.write_text(render_tasks(topics), encoding="utf-8")
     os.replace(tmp, p)
     for tp in topics:
-        (DATA / "topics" / slug(tp["name"]) / "chats").mkdir(parents=True, exist_ok=True)
+        w.chats_dir(slug(tp["name"])).mkdir(parents=True, exist_ok=True)
 
 
 def clean_task(t):
@@ -229,7 +232,7 @@ GENERAL = "general"
 
 
 def chats_dir(topic):
-    d = DATA / "topics" / slug(topic) / "chats"
+    d = WS().chats_dir(slug(topic))
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -420,11 +423,11 @@ def ask_hermes(topic, text, model=None, conv=None, llm=None):
 
 
 # ---- Quick chat: the floating button. No topic needed; local model only (never the cloud); its own history file. ----
-QUICK_DIR = lambda: DATA / "quick"
+QUICK_DIR = lambda: WS().quick_dir()
 def TALK_DIR():
     """Voice conversations (the Talk screen) use the SAME history as the typed quick chat (setting shared_history, on by default), so one conversation
     carries across typing and talking; messages spoken by voice are marked. Off: Talk keeps its own history, apart from the typed chat."""
-    return QUICK_DIR() if files.load_settings().get("shared_history", True) else DATA / "quick" / "talk"
+    return QUICK_DIR() if files.load_settings().get("shared_history", True) else WS().quick_dir() / "talk"
 
 
 
@@ -488,7 +491,7 @@ def recurring_overview(today, cap=15):
     """Repeating and compliance items with their next due date and when they were last completed (so "when is the next report due?" has an answer)."""
     last = {}
     try:
-        for l in (DATA / "completions.jsonl").read_text(encoding="utf-8").splitlines():
+        for l in WS().completions().read_text(encoding="utf-8").splitlines():
             r = json.loads(l)
             last[(r["topic"], r["title"])] = r["ts"][:10]
     except (OSError, ValueError, KeyError):
@@ -1138,7 +1141,7 @@ LABELS = ["local-only", "cloud-allowed"]
 
 
 def docs_dir(topic):
-    return DATA / "topics" / slug(topic) / "docs"
+    return WS().docs_dir(slug(topic))
 
 
 def safe_name(name):
@@ -1281,7 +1284,7 @@ def meet_dir(topic, mid):
     mid = re.sub(r"[^a-z0-9]", "", str(mid).lower())[:24]
     if not mid:
         raise ValueError("Bad meeting id.")
-    d = DATA / "topics" / slug(topic) / "meetings" / mid
+    d = WS().meetings_dir(slug(topic)) / mid
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -1412,7 +1415,7 @@ def meeting_start(mid, topic, title, language, conv, audio, nspk=0):
 
 def meeting_audio(topic, name):
     """The recording that belongs to a meeting transcript document, if it was kept: {id, size, ext}."""
-    base = DATA / "topics" / slug(topic) / "meetings"
+    base = WS().meetings_dir(slug(topic))
     for meta in base.glob("*/meta.json") if base.exists() else []:
         try:
             info = json.loads(meta.read_text(encoding="utf-8"))
@@ -1459,7 +1462,7 @@ def backup_now():
 
 def completions_log(topic, task):
     """A line for every task ticked done (when, where, what): lets a job report on what was finished in a period."""
-    with (DATA / "completions.jsonl").open("a", encoding="utf-8") as f:
+    with WS().completions().open("a", encoding="utf-8") as f:
         f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "topic": topic, "title": task["title"], "id": task["id"]}, ensure_ascii=False) + "\n")
 
 
@@ -1849,7 +1852,7 @@ class H(BaseHTTPRequestHandler):
             from urllib.parse import urlparse, parse_qs
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             mid = re.sub(r"[^a-z0-9]", "", q.get("id", "").lower())[:24]
-            d = DATA / "topics" / slug(q.get("topic", "")) / "meetings" / mid
+            d = WS().meetings_dir(slug(q.get("topic", ""))) / mid
             f = next((p for p in d.glob("audio.*") if p.suffix.lower() in AUDIO_SUFFIXES), None) if mid and d.is_dir() else None
             if f is None:
                 return self.send_json({"error": "recording not found"}, 404)
@@ -1878,7 +1881,7 @@ class H(BaseHTTPRequestHandler):
             lv = live.get(mid)
             if mid not in MEET and lv:
                 return self.send_json({"id": mid, "state": "recording", "live": lv.snapshot()})
-            if mid not in MEET and (meet_root := next((DATA / "topics").glob("*/meetings/" + mid), None)) is not None and (meet_root / "seq.txt").exists():
+            if mid not in MEET and (meet_root := next(WS().topics_dir().glob("*/meetings/" + mid), None)) is not None and (meet_root / "seq.txt").exists():
                 return self.send_json({"id": mid, "state": "recording", "live": None})
             return self.send_json(MEET.get(mid) or {"state": "unknown"})
         if path == "/api/claude/status":

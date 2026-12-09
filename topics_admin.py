@@ -9,9 +9,11 @@
 import json, re, shutil, time
 from pathlib import Path
 
+import workspace
+
 
 def _meta_path(srv):
-    return srv.DATA / "topics-meta.json"
+    return workspace.ctx_for(srv).topics_meta()
 
 
 def _meta(srv):
@@ -45,7 +47,7 @@ def _clean_name(name):
 
 
 def _folder(srv, name):
-    return srv.DATA / "topics" / srv.slug(name)
+    return workspace.ctx_for(srv).topic_dir(srv.slug(name))
 
 
 def _topic(srv, topics, name):
@@ -82,7 +84,7 @@ def rename(srv, old, new):
             if j["topic"] == old:
                 j["topic"] = new
         jobs.save(srv, js)
-        cp = srv.DATA / "completions.jsonl"
+        cp = workspace.ctx_for(srv).completions()
         if cp.exists():
             out = []
             for line in cp.read_text(encoding="utf-8").splitlines():
@@ -126,7 +128,7 @@ def set_archived(srv, name, archived):
 
 # ---------- trash ----------
 def _trash_dir(srv):
-    d = srv.DATA / "trash"
+    d = workspace.ctx_for(srv).trash_dir()
     d.mkdir(exist_ok=True)
     return d
 

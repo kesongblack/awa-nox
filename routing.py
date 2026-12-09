@@ -16,6 +16,7 @@ import json, os, re
 from pathlib import Path
 
 import files
+import workspace
 
 ROUTES = {
     "task": {"label": "Add a task", "help": "Messages that ask Nox to put a new task in the Tracker."},
@@ -27,7 +28,7 @@ FILE_NAME = "routing.json"
 
 
 def path():
-    return files.DATA / FILE_NAME
+    return workspace.workspace_ctx().routing_file()
 
 
 def empty():

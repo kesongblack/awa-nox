@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 import noxrules
+import workspace
 
 FILE_NAME = "nox-review.json"
 DEFAULTS = {"enabled": True, "weekday": 0, "time": "08:00"}     # Monday 08:00, laptop time (Asia/Manila)
@@ -67,7 +68,7 @@ PROMPT = (
 
 # ---------- storage ----------
 def _path(srv):
-    return Path(srv.DATA) / FILE_NAME
+    return workspace.ctx_for(srv).review_file()
 
 
 def load(srv):
@@ -175,7 +176,7 @@ def _conversations(srv):
             convs.append((where, spoken, _jl(p)))
     try:
         for tp in srv.load_topics():
-            cd = Path(srv.DATA) / "topics" / srv.slug(tp["name"]) / "chats"
+            cd = workspace.ctx_for(srv).chats_dir(srv.slug(tp["name"]))
             if cd.exists():
                 for p in sorted(cd.glob("chat*.jsonl")):
                     convs.append(("topic " + tp["name"], False, _jl(p)))

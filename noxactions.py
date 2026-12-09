@@ -12,7 +12,7 @@
 import copy, datetime as dt, json, re, secrets, time
 from pathlib import Path
 
-import dropbox, files, noxledger, routing, taskrules
+import dropbox, files, noxledger, routing, taskrules, workspace
 
 LOG_NAME = "nox-actions-log.md"
 MAX_ACTIONS = 30
@@ -130,7 +130,7 @@ def log(srv, lines):
     try:
         if isinstance(lines, str):
             lines = [lines]
-        p = Path(srv.DATA) / LOG_NAME
+        p = workspace.ctx_for(srv).actions_log()
         p.parent.mkdir(parents=True, exist_ok=True)
         with p.open("a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
@@ -139,7 +139,7 @@ def log(srv, lines):
 
 
 def read_log(srv, tail=60):
-    p = Path(srv.DATA) / LOG_NAME
+    p = workspace.ctx_for(srv).actions_log()
     try:
         rows = p.read_text(encoding="utf-8").splitlines()
     except OSError:
