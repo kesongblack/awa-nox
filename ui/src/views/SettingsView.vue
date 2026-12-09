@@ -9,6 +9,8 @@ import { addPasskey, passkeySupported } from "../lib/passkey";
 import { getTheme, setTheme } from "../lib/theme";
 import { getBarge, setBarge, getTimings, setTimings } from "../lib/talkprefs";
 import TeachNox from "../components/TeachNox.vue";
+import { useWorkspaces } from "../stores/workspace";
+const wsx = useWorkspaces();
 import WorkspaceSettings from "../components/WorkspaceSettings.vue";
 import { remember } from "../lib/viewcache";
 
@@ -345,7 +347,8 @@ const status = computed(() => ({
 
     <!-- Nox's rules (its own page) -->
     <template v-else-if="page.id === 'rules'">
-      <TeachNox />
+      <div v-if="wsx.all" class="meta">You are in the All view, which is read-only. Pick a workspace from the header to teach Nox.</div>
+      <TeachNox v-else />
     </template>
 
     <!-- Voice and meetings -->

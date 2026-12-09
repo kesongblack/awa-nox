@@ -1601,6 +1601,26 @@ def teach_test(b):
             "used": sum(len(e["text"]) + 30 for _, e in picked), "budget": teach.PROMPT_CHARS, "limit": teach.PROMPT_CAP}
 
 
+def all_overview(limit_tasks=150, limit_docs=60):
+    """The All view: a READ-ONLY look across every workspace in use (open tasks, and the newest documents), each row tagged with its workspace.
+    It only reads files and builds a list: no model is called and nothing here is declared to the cloud gate, so nothing from it can be sent anywhere.
+    The venting chat is not part of it."""
+    tasks, docs, chips = [], [], []
+    wsl = wsstore.list_all(DATA) if wsstore.exists(DATA) else [{"id": workspace.DEFAULT_ID, "name": "Current job", "color": "#4f7"}]
+    for w in wsl:
+        chips.append({"id": w["id"], "name": w["name"], "color": w.get("color", "")})
+        with workspace.using(w["id"]):
+            for tp in load_topics():
+                for t in tp["tasks"]:
+                    if t.get("status") != "done" and not t.get("archived"):
+                        tasks.append({"ws": w["id"], "topic": tp["name"], "title": t["title"], "status": t["status"], "due": t["due"], "priority": t["priority"], "id": t["id"]})
+                for d in list_docs(tp["name"]):
+                    docs.append({"ws": w["id"], "topic": tp["name"], "name": d["name"], "mtime": d["mtime"]})
+    tasks.sort(key=lambda r: (r["due"] or "9999-99-99", r["title"].lower()))
+    docs.sort(key=lambda r: -r["mtime"])
+    return {"workspaces": chips, "tasks": tasks[:limit_tasks], "docs": docs[:limit_docs], "read_only": True}
+
+
 def workspaces_overview():
     """What the app needs to draw the switcher: the workspaces in use, and (until it has been seen) what the migration moved."""
     import wsmigrate
@@ -1852,6 +1872,8 @@ class H(BaseHTTPRequestHandler):
             return self.send_json(gworkspace.status())
         if path == "/api/venting/history":      # (device-wide: never looks at the workspace)
             return self.send_json({"messages": venting.history(DATA), "local_only": True})
+        if path == "/api/all":                  # the All view (device-wide, read-only)
+            return self.send_json(all_overview())
         if path == "/api/workspaces":          # the workspaces in use (device-wide: it works even when the app's remembered workspace is gone)
             return self.send_json(workspaces_overview())
         if path == "/api/topics":
@@ -2811,7 +2833,7 @@ def _in_workspace(fn):
     """Run a request handler inside the workspace the request names (see H.bind_workspace)."""
     def run(self):
         path = self.path.split("?")[0]
-        if path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/workspaces", "/api/venting")) and not self.bind_workspace():
+        if path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/workspaces", "/api/venting", "/api/all")) and not self.bind_workspace():
             return
         try:
             return fn(self)

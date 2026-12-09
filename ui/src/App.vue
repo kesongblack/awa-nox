@@ -20,6 +20,7 @@ import JobDialog from "./components/JobDialog.vue";
 import LockScreen from "./components/LockScreen.vue";
 import SearchView from "./views/SearchView.vue";
 import VentingView from "./views/VentingView.vue";
+import AllView from "./views/AllView.vue";
 import RememberDialog from "./components/RememberDialog.vue";
 import { remember } from "./lib/remember";
 import ClaudeCodeDialog from "./components/ClaudeCodeDialog.vue";
@@ -91,8 +92,8 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
   <LockScreen v-if="app.locked" />
   <header v-else>
     <h1>{{ app.title }}</h1>
-    <button v-if="wsx.current" class="wschip" :title="'Workspace: ' + wsx.current.name" :aria-label="'Workspace: ' + wsx.current.name + '. Tap to switch.'" :aria-expanded="wsOpen" @click="wsOpen = !wsOpen">
-      <span class="wsdot" :style="{ background: wsx.current.color }"></span>{{ wsx.current.name }} <span aria-hidden="true">▾</span>
+    <button v-if="wsx.current" class="wschip" :title="'Workspace: ' + (wsx.all ? 'All' : wsx.current.name)" :aria-label="'Workspace: ' + (wsx.all ? 'All' : wsx.current.name) + '. Tap to switch.'" :aria-expanded="wsOpen" @click="wsOpen = !wsOpen">
+      <span class="wsdot" :style="{ background: wsx.all ? '#888' : wsx.current.color }"></span>{{ wsx.all ? "All" : wsx.current.name }} <span aria-hidden="true">▾</span>
     </button>
     <button class="hbtn" title="Refresh" aria-label="Refresh the app" @click="reload">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
@@ -116,9 +117,10 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
   <template v-if="!app.locked && wsOpen">
     <div class="menudim" @click="wsOpen = false"></div>
     <div class="appmenu wsmenu" role="menu">
-      <button v-for="w in wsx.list" :key="w.id" role="menuitemradio" :aria-checked="w.id === wsx.active" @click="wsOpen = false; wsx.switchTo(w.id)">
-        <span class="wsdot" :style="{ background: w.color }"></span>{{ w.name }}<span v-if="w.id === wsx.active"> ✓</span>
+      <button v-for="w in wsx.list" :key="w.id" role="menuitemradio" :aria-checked="!wsx.all && w.id === wsx.active" @click="wsOpen = false; wsx.switchTo(w.id)">
+        <span class="wsdot" :style="{ background: w.color }"></span>{{ w.name }}<span v-if="!wsx.all && w.id === wsx.active"> ✓</span>
       </button>
+      <button v-if="wsx.several" role="menuitemradio" :aria-checked="wsx.all" @click="wsOpen = false; wsx.showAll()"><span class="wsdot" style="background:#888"></span>All (read-only)<span v-if="wsx.all"> ✓</span></button>
       <hr />
       <button role="menuitem" @click="addWorkspace">+ New workspace</button>
     </div>
@@ -139,8 +141,9 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
     </div>
   </template>
 
-  <main v-if="!app.locked" :class="{ chatpage: app.tab === 'chat' }">
-    <QuickNox v-if="app.tab === 'home'" home />
+  <main v-if="!app.locked" :class="{ chatpage: app.tab === 'chat' && !wsx.all }">
+    <AllView v-if="wsx.all && ['home', 'today', 'tracker', 'chat', 'files', 'docs'].includes(app.tab)" />
+    <QuickNox v-else-if="app.tab === 'home'" home />
     <SearchView v-else-if="app.tab === 'search'" />
     <VentingView v-else-if="app.tab === 'venting'" />
     <TodayView v-else-if="app.tab === 'today'" />
@@ -160,7 +163,7 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
     <button :class="{ on: app.lit === 'files' }" @click="app.goTab('files')">Files</button>
   </nav>
 
-  <QuickNox v-if="!app.locked && app.layout === 'classic'" />
+  <QuickNox v-if="!app.locked && app.layout === 'classic' && !wsx.all" />
 
   <template v-if="!app.locked">   <!-- nothing from the app shows over the lock screen (a recording keeps going in the background) -->
   <SaveDialog v-if="ui.save" />
