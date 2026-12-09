@@ -19,3 +19,14 @@ onlyoffice.json
 *.pem
 *.key
 AWA-data/
+
+# editor/backup copies
+*.bak
+*.bak-*
+
+# the built web app (deploy-ui.sh writes it)
+static/
+static.new/
+static-legacy/
+/pdf
+/passkey
