@@ -1174,6 +1174,14 @@ def read_doc(topic, name):
     return {"name": safe_name(name), "label": label, "body": body, "versions": versions}
 
 
+def doc_label_or_default(topic, name):
+    """A document saved without a label keeps the label it has; only a NEW document gets the workspace's default."""
+    try:
+        return read_doc(topic, name)["label"]
+    except Exception:
+        return WS().default_label()
+
+
 def write_doc(topic, name, label, body):
     """Writes the document; the previous copy is kept in .versions/ so nothing is ever lost."""
     p = doc_path(topic, name)
@@ -1514,7 +1522,16 @@ def workspaces_overview():
     """What the app needs to draw the switcher: the workspaces in use, and (until it has been seen) what the migration moved."""
     import wsmigrate
     mig = wsmigrate.status(DATA)
-    return {"workspaces": [{k: r[k] for k in ("id", "name", "color", "icon", "default_label", "archived") if k in r} for r in wsstore.list_all(DATA, True)] if wsstore.exists(DATA) else [{"id": workspace.DEFAULT_ID, "name": "Current job", "color": "#4f7", "icon": "briefcase", "default_label": "local-only", "archived": False}],
+    recs = wsstore.list_all(DATA, True) if wsstore.exists(DATA) else [{"id": workspace.DEFAULT_ID, "name": "Current job", "color": "#4f7", "icon": "briefcase", "default_label": "local-only", "archived": False, "retention": dict(wsstore.DEFAULT_RETENTION), "template_dir": "templates"}]
+    out = []
+    for r in recs:
+        w = {k: r[k] for k in ("id", "name", "color", "icon", "default_label", "archived", "retention", "template_dir") if k in r}
+        try:
+            w["data_path"] = str(workspace.workspace_ctx(r["id"]).data)       # read-only on screen
+        except KeyError:
+            w["data_path"] = ""
+        out.append(w)
+    return {"workspaces": out,
             "migration": ({"counts": mig.get("counts"), "message": wsmigrate.summary_text(mig["counts"]), "seen": bool(mig.get("seen"))} if mig and mig.get("done") else None)}
 
 
@@ -2598,7 +2615,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"job": start_job(b["cid"], b["topic"] + "|doc", lambda: propose_doc(b["topic"], b["name"], b["instruction"], b.get("model"), None, str(b["draft"])[:60000] if b.get("draft") else None))})
             if path == "/api/doc/save":
                 with LOCK:
-                    write_doc(b["topic"], b["name"], b.get("label", "local-only"), b["body"])
+                    write_doc(b["topic"], b["name"], b["label"] if "label" in b else doc_label_or_default(b["topic"], b["name"]), b["body"])
                     d = read_doc(b["topic"], b["name"])
                     if b.get("chat_instruction"):  # saved from the chat: leave a record there, with a link
                         append_chat(b["topic"], "user", "📄 %s: %s" % (d["name"], b["chat_instruction"]), b.get("conv"))
@@ -2629,7 +2646,7 @@ class H(BaseHTTPRequestHandler):
                     name = b["name"].strip()
                     if not name or any(t["name"] == name for t in topics):
                         return self.send_json({"error": "empty or duplicate topic name"}, 400)
-                    topics.append({"name": name, "label": "local-only", "features": b.get("features", []), "tasks": []})
+                    topics.append({"name": name, "label": WS().default_label(), "features": b.get("features", []), "tasks": []})
                 elif path == "/api/task":  # create or update
                     task_save(topics, b["topic"], b["task"])
                 elif path == "/api/task/delete":

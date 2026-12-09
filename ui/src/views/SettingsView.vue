@@ -9,6 +9,7 @@ import { addPasskey, passkeySupported } from "../lib/passkey";
 import { getTheme, setTheme } from "../lib/theme";
 import { getBarge, setBarge, getTimings, setTimings } from "../lib/talkprefs";
 import NoxRules from "../components/NoxRules.vue";
+import WorkspaceSettings from "../components/WorkspaceSettings.vue";
 import RoutingWords from "../components/RoutingWords.vue";
 import { remember } from "../lib/viewcache";
 
@@ -153,6 +154,7 @@ async function set(key, value, el) {
 // ---- Settings home: a short list of categories, each opening its own page (Kris, 3 Dec: "Settings is getting too long") ----
 // To move a section to another category, change its `page` in SECTIONS below and move its block in the template to that page's <template>.
 const PAGES = [
+  { id: "workspaces", icon: "🗂", title: "Workspaces", blurb: "Current job, side projects, personal: names, default label, archive" },
   { id: "appearance", icon: "🎨", title: "Appearance", blurb: "Layout, light or dark" },
   { id: "nox", icon: "🦉", title: "Nox", blurb: "Personality and attitude, how she handles tasks, actions log" },
   { id: "rules", icon: "📋", title: "Nox's rules", blurb: "Your rules list, routing words, weekly review, what Nox is told" },
@@ -164,6 +166,7 @@ const PAGES = [
 ];
 // Every section, for the search box. `id` is the heading's id on its page; `words` are extra search terms.
 const SECTIONS = [
+  { page: "workspaces", id: "set-workspaces", title: "Workspaces", words: "workspace current job side projects personal switch default label archive folder" },
   { page: "appearance", id: "set-layout", title: "Layout (Classic or Nox first)", words: "layout classic nox first home menu tabs navigation switch compare" },
   { page: "appearance", id: "set-theme", title: "Theme (light or dark)", words: "dark light auto colour color mode" },
   { page: "nox", id: "set-persona", title: "Personality and attitude", words: "name address attitude add append default reset snark style tone talk notes about you persona" },
@@ -241,8 +244,10 @@ const status = computed(() => ({
     </div>
     <div v-if="err" class="err">{{ err }}</div>
 
+    <WorkspaceSettings v-if="page.id === 'workspaces'" />
+
     <!-- Appearance -->
-    <template v-if="page.id === 'appearance'">
+    <template v-else-if="page.id === 'appearance'">
       <h3 id="set-layout" class="sh">Layout (temporary)</h3>
       <div class="topic" style="padding:12px 14px">
         <div class="meta" style="margin:0 0 8px">Two layouts are being compared on this device. <b>Classic</b> has the Today, Tracker, Chat and Files tabs. <b>Nox first</b> opens on Nox's chat, with Tracker, History, Files, Search and Settings in the menu at the top right. Switch back any time; nothing is lost. The one you don't pick will be removed later.</div>

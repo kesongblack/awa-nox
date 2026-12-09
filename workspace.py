@@ -48,6 +48,23 @@ class Ctx:
     def quick_dir(self): return self.data / "quick"
     def trash_dir(self): return self.data / "trash"
 
+    # per-workspace settings (workspace.json); before the migration there is one workspace with the built-in defaults
+    def record(self):
+        import wsstore
+        try:
+            return wsstore.get(self.root, self.id)
+        except wsstore.WorkspaceError:
+            return {"id": self.id, "default_label": "local-only", "template_dir": "templates", "retention": dict(wsstore.DEFAULT_RETENTION)}
+
+    def default_label(self):
+        """Label for a NEW topic or document. It never changes an existing one."""
+        v = self.record().get("default_label")
+        return v if v in ("local-only", "cloud-allowed") else "local-only"
+
+    def templates_dir(self):
+        import wsstore
+        return self.root / wsstore.DIR / self.id / (self.record().get("template_dir") or "templates")
+
 
 class WorkspaceError(KeyError):
     """A workspace id that does not exist (or is archived)."""
