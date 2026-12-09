@@ -1522,7 +1522,14 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
 
 
 def teach_stores():
-    t = teach.stores(DATA, workspace.current_id())
+    wid = workspace.current_id()
+    t = teach.stores(DATA, wid)
+    if t is None:         # a workspace made after the first start: its Teach Nox store is built on first use (from its own, empty, data folder)
+        try:
+            teach.migrate_workspace(DATA, wid, wsstore.data_path(DATA, wid))
+        except Exception:
+            pass
+        t = teach.stores(DATA, wid)
     if t is None:
         raise teach.TeachError("This workspace has not been moved into Teach Nox yet.")
     return t
@@ -1641,7 +1648,11 @@ def workspaces_overview():
 
 def workspaces_change(action, b):
     if action == "create":
-        wsstore.create(DATA, b.get("name"), ws_id=b.get("id") or None, default_label=b.get("default_label", "local-only"), retention=b.get("retention"))
+        rec = wsstore.create(DATA, b.get("name"), ws_id=b.get("id") or None, default_label=b.get("default_label", "local-only"), retention=b.get("retention"))
+        try:        # its Teach Nox store starts now (empty), so the Everywhere rules reach it from its first message
+            teach.migrate_workspace(DATA, rec["id"], wsstore.data_path(DATA, rec["id"]))
+        except Exception:
+            pass
     elif action == "update":
         wsstore.update(DATA, b.get("id"), **{k: b[k] for k in ("name", "color", "icon", "default_label", "retention", "template_dir") if k in b})
     elif action == "archive":
