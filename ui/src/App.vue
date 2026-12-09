@@ -23,6 +23,8 @@ import ClaudeCodeDialog from "./components/ClaudeCodeDialog.vue";
 import CloudPreviewDialog from "./components/CloudPreviewDialog.vue";
 import QuickNox from "./components/QuickNox.vue";
 import { useMeet } from "./stores/meet";
+import { useWorkspaces } from "./stores/workspace";
+import { askText, notify } from "./lib/dialogs";
 import { useUi } from "./stores/ui";
 import { installBack, onHint, registerBack } from "./lib/backnav";
 import { toast } from "./lib/dialogs";
@@ -30,6 +32,15 @@ import { toast } from "./lib/dialogs";
 const app = useApp();
 const ui = useUi();
 const meet = useMeet();
+const wsx = useWorkspaces();
+const wsOpen = ref(false);
+const addWorkspace = async () => {
+  wsOpen.value = false;
+  const name = await askText("Name of the new workspace", "", { ok: "Create", title: "New workspace" });
+  if (!name || !name.trim()) return;
+  try { const j = await wsx.create(name.trim()); const w = j.workspaces.find(x => x.name.toLowerCase() === name.trim().toLowerCase()); if (w) wsx.switchTo(w.id); }
+  catch (e) { notify(e.message); }
+};
 const menuOpen = ref(false);          // the burger menu (Nox-first layout)
 const go = t => { menuOpen.value = false; app.goTab(t); };
 const goSettings = () => { menuOpen.value = false; app.openSettings(); };
@@ -62,7 +73,11 @@ onMounted(async () => {
   installBack(() => app.navBack());
   window.addEventListener("awa-locked", onLocked);
   await app.checkAuth();
-  if (!app.locked) app.load().catch(e => console.error(e));
+  if (!app.locked) {
+    await wsx.load().catch(e => console.error(e));     // which workspace this device works in (the header is already set on every request)
+    app.load().catch(e => console.error(e));
+    if (wsx.migration && !wsx.migration.seen) { notify(wsx.migration.message, { title: "Nox now has workspaces" }); wsx.seen().catch(() => {}); }
+  }
   document.addEventListener("visibilitychange", onVisible);
   lockTimer = setInterval(() => { if (app.pinSet && !app.locked) app.checkAuth(); }, 60000);   // a page left open locks itself at the auto-lock time
 });
@@ -73,6 +88,9 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
   <LockScreen v-if="app.locked" />
   <header v-else>
     <h1>{{ app.title }}</h1>
+    <button v-if="wsx.current" class="wschip" :title="'Workspace: ' + wsx.current.name" :aria-label="'Workspace: ' + wsx.current.name + '. Tap to switch.'" :aria-expanded="wsOpen" @click="wsOpen = !wsOpen">
+      <span class="wsdot" :style="{ background: wsx.current.color }"></span>{{ wsx.current.name }} <span aria-hidden="true">▾</span>
+    </button>
     <button class="hbtn" title="Refresh" aria-label="Refresh the app" @click="reload">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
     </button>
@@ -91,6 +109,17 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
     </button>
   </header>
+
+  <template v-if="!app.locked && wsOpen">
+    <div class="menudim" @click="wsOpen = false"></div>
+    <div class="appmenu wsmenu" role="menu">
+      <button v-for="w in wsx.list" :key="w.id" role="menuitemradio" :aria-checked="w.id === wsx.active" @click="wsOpen = false; wsx.switchTo(w.id)">
+        <span class="wsdot" :style="{ background: w.color }"></span>{{ w.name }}<span v-if="w.id === wsx.active"> ✓</span>
+      </button>
+      <hr />
+      <button role="menuitem" @click="addWorkspace">+ New workspace</button>
+    </div>
+  </template>
 
   <template v-if="!app.locked && app.layout === 'nox' && menuOpen">
     <div class="menudim" @click="menuOpen = false"></div>

@@ -1,4 +1,5 @@
 <script setup>
+import { wsUrl } from "../lib/workspace";
 import { notify, ask, askText } from "../lib/dialogs";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { api, runJob } from "../api";
@@ -69,7 +70,7 @@ const onEditKey = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.
 let poll = null;
 
 // A meeting transcript keeps its recording: paragraphs that begin "**[m:ss]**" become buttons that jump to that moment.
-const audioUrl = computed(() => d.value && d.value.audio ? "/api/meeting/audio?topic=" + encodeURIComponent(topic) + "&id=" + d.value.audio.id : "");
+const audioUrl = computed(() => d.value && d.value.audio ? wsUrl("/api/meeting/audio?topic=" + encodeURIComponent(topic) + "&id=" + d.value.audio.id) : "");
 const toSec = t => t.split(":").map(Number).reduce((a, x) => a * 60 + x, 0);
 const parts = computed(() => {
   if (!d.value || !d.value.audio) return null;
