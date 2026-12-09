@@ -37,6 +37,8 @@ const talking = ref(false);   // the full-screen hands-free Talk view
 const micState = ref("idle");   // idle | rec | busy
 let recorder = null;
 
+// The message box grows with what you type, like the one in a topic chat.
+function grow() { const el = ta.value; if (!el) return; el.style.height = "44px"; el.style.height = Math.min(el.scrollHeight, 150) + "px"; }
 const scroll = () => nextTick(() => { if (box.value) box.value.scrollTop = box.value.scrollHeight; });
 async function load() {
   try {
@@ -69,7 +71,7 @@ async function resumePending() {
 async function loadName() {
   try { const s = app.settings || (await app.loadSettings()); name.value = (s.persona_name || "").trim() || "Nox"; } catch (e) { /* keep the default */ }
 }
-onMounted(() => { loadName(); if (props.home) open.value = true; if (props.home) { fitHeader(); window.addEventListener("resize", fitHeader); if (ui.noxHistory) wantHistory(); } });
+onMounted(() => { loadName(); app.ensureModels(); if (props.home) open.value = true; if (props.home) { fitHeader(); window.addEventListener("resize", fitHeader); if (ui.noxHistory) wantHistory(); } });
 onBeforeUnmount(() => window.removeEventListener("resize", fitHeader));
 // The Nox-first screen fills the space under the top bar, so the message bar stays put at the bottom while only the messages scroll.
 function fitHeader() { const h = document.querySelector("header"); if (h) document.documentElement.style.setProperty("--hh", h.offsetHeight + "px"); }
@@ -159,6 +161,7 @@ function toggleVoice() {
   if (!app.voiceMode) stopSpeaking();
   hint.value = app.voiceMode ? "Voice on: replies are read aloud." : "Voice off.";
 }
+watch(text, () => nextTick(grow));
 const onKey = e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); } };
 
 // New chat: the current conversation is saved as its own thread (nothing is deleted) and a fresh one starts.
@@ -274,21 +277,26 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
       </div>
       <div v-if="hint" class="noxhint">{{ hint }}</div>
       <div v-if="home && view === 'chat'" class="noxchips"><button v-for="c in CHIPS" :key="c" :disabled="busy" @click="useChip(c)">{{ c }}</button></div>
-      <div v-if="view === 'chat'" class="noxin">
+      <div v-if="view === 'chat'" class="noxbox">
         <div v-if="plusOpen" class="menu">
           <button @click="plusOpen = false; ui.meeting = true">Meeting: record or upload…</button>
           <button @click="plusOpen = false; ui.google = true">Google Drive and Calendar…</button>
           <div class="hint">Documents, files, photos, code and /commands work in a topic chat:</div>
           <button @click="plusOpen = false; app.goTab('chat')">Open a topic chat…</button>
         </div>
-        <textarea ref="ta" v-model="text" rows="1" :placeholder="'Message ' + name + '…'" @keydown="onKey"></textarea>
-        <button class="plus" title="Add" aria-label="Add" :aria-expanded="plusOpen" @click="plusOpen = !plusOpen">+</button>
-        <button v-if="micOk" class="micbtn" :class="{ on: micState === 'rec', busy: micState === 'busy' }" :title="micState === 'rec' ? 'Tap to send' : 'Speak'" @click="mic">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
-        </button>
-        <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice on: replies are read aloud' : 'Voice off'" :aria-pressed="app.voiceMode" @click="toggleVoice">{{ app.voiceMode ? "🔊" : "🔈" }}</button>
-        <button v-if="micOk" class="micbtn" title="Talk (push-to-talk, hold Space)" aria-label="Talk (hands-free)" @click="stopSpeaking(); talking = true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></button>
-        <button class="go" title="Send" aria-label="Send" :disabled="busy || !text.trim()" @click="send"><IconSend /></button>
+        <textarea ref="ta" v-model="text" rows="1" :placeholder="'Message ' + name + '…'" @keydown="onKey" @input="grow" @focus="plusOpen = false"></textarea>
+        <div class="crow">
+          <button class="plus" title="Add" aria-label="Add" :aria-expanded="plusOpen" @click="plusOpen = !plusOpen">+</button>
+          <select class="msel" aria-label="Model" :value="app.model" @change="app.pickModel($event.target.value)">
+            <option v-for="m in app.models || []" :key="m.id" :value="m.id">{{ m.label }}</option>
+          </select>
+          <button v-if="micOk" class="micbtn" title="Talk (push-to-talk, hold Space)" aria-label="Talk (hands-free)" @click="stopSpeaking(); talking = true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></button>
+          <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice on: replies are read aloud' : 'Voice off'" :aria-pressed="app.voiceMode" @click="toggleVoice">{{ app.voiceMode ? "🔊" : "🔈" }}</button>
+          <button v-if="micOk" class="micbtn" :class="{ on: micState === 'rec', busy: micState === 'busy' }" :title="micState === 'rec' ? 'Tap to send' : 'Speak'" @click="mic">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+          </button>
+          <button class="go" title="Send" aria-label="Send" :disabled="busy || !text.trim()" @click="send"><IconSend /></button>
+        </div>
       </div>
     </div>
   </template>
@@ -319,7 +327,8 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
 .noxhead .meta { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .noxmsgs { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
 .noxhint { padding: 6px 14px; font-size: 12px; text-align: center; opacity: .75; }
-.noxin { position: relative; display: flex; gap: 8px; align-items: flex-end; padding: 8px; border-top: 1px solid var(--line); }
-.noxin .go:disabled { opacity: .45; }
-.noxin textarea { flex: 1; min-height: 40px; max-height: 110px; resize: none; }
+.noxbox { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0; padding: 10px 10px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 2px 12px #0003; }
+.noxbox textarea { width: 100%; box-sizing: border-box; resize: none; height: 44px; max-height: 150px; line-height: 1.3; border: 0; background: transparent; color: var(--ink); padding: 6px 8px; outline: none; }
+.noxbox .go:disabled { opacity: .45; }
+.noxbox .crow { gap: 6px; }
 </style>
