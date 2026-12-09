@@ -21,7 +21,7 @@ export const useApp = defineStore("app", () => {
   const searchQ = ref("");               // what was last searched for (kept so "Back" from a result returns to the same results)
   const chatTopic = ref(null);
   const fStatus = ref(""), fPri = ref(""), fKind = ref("");
-  const hideDone = ref(localStorage.getItem("awa.hideDone") === "1");   // Tracker: leave finished sub-tasks out of the lists
+  const hideDone = ref(localStorage.getItem("awa.hideDone") === "1");   // Tracker: leave finished tasks out of the lists
   watch(hideDone, v => localStorage.setItem("awa.hideDone", v ? "1" : "0"));
   const open = ref({});                  // which topic cards are expanded
   const settings = ref(null);

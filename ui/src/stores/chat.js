@@ -8,7 +8,7 @@ import { useUi } from "./ui";
 
 // Chats live in memory and are loaded from the server once per conversation. Sending never blocks: messages are
 // queued per conversation and sent one at a time, so replies stay in order, you can keep typing, and switching
-// screens does not lose a pending reply. Each topic has several conversations: "general" plus one per sub-task
+// screens does not lose a pending reply. Each topic has several conversations: "general" plus one per task
 // or any you start yourself.
 export const useChat = defineStore("chat", () => {
   const app = useApp();
@@ -212,7 +212,7 @@ export const useChat = defineStore("chat", () => {
     conv.value[topic] = j.conv.id; delete convs.value[topic];
     await loadConvs(topic); await loadChat(topic);
   }
-  // A sub-task gets its own conversation (created on first use, reopened afterwards) that only sees that sub-task.
+  // A task gets its own conversation (created on first use, reopened afterwards) that only sees that task.
   async function chatAbout(tp, t) {
     try {
       const j = await api("/api/conv/new", { topic: tp.name, title: t.title, task_id: t.id });

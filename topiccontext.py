@@ -3,7 +3,7 @@
 1. The files and documents ATTACHED TO THIS CONVERSATION (ones you asked about or saved here) are given to the model with their text, so a later
    message like "what did it say about the deadline?" is answered from the file, not from memory.
 2. Other material in the SAME topic can be used too: its documents (including meeting transcripts and minutes), the files attached in its other
-   conversations (sub-task chats), and what was said in those other conversations. Only the passages that match your question are included, and
+   conversations (task chats), and what was said in those other conversations. Only the passages that match your question are included, and
    the assistant is told to say where a fact came from.
 Nothing outside the topic is ever included.
 """

@@ -11,7 +11,7 @@ import RowMenu from "./RowMenu.vue";
 const props = defineProps({ tp: Object, t: Object, movable: Boolean, showGroup: Boolean });   // showGroup: the row isn't under its group heading (Today, archived list)
 const emit = defineEmits(["edit", "move", "drop"]);
 
-// Prerequisites: what this sub-task waits on, and what still blocks it.
+// Prerequisites: what this task waits on, and what still blocks it.
 const needs = computed(() => (props.t.depends || "").split(",").filter(Boolean).map(id => props.tp.tasks.find(x => x.id === id)).filter(Boolean));
 const blockers = computed(() => needs.value.filter(x => x.status !== "done" && !x.archived));
 const blocked = computed(() => blockers.value.length > 0 && props.t.status !== "done");

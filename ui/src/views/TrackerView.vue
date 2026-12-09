@@ -7,7 +7,7 @@ import TaskRow from "../components/TaskRow.vue";
 import TaskEditDialog from "../components/TaskEditDialog.vue";
 
 const app = useApp();
-const drafts = reactive({});          // text typed into each topic's "Add a sub-task" box
+const drafts = reactive({});          // text typed into each topic's "Add a task" box
 const newTopic = ref("");
 const editing = ref(null);            // { topic, task }
 
@@ -16,7 +16,7 @@ const groupOpen = reactive({});       // which groups are collapsed ("topic|grou
 const kindOf = tp => kindBy[tp.name] || app.fKind;
 const visible = tp => tp.tasks.filter(t => !t.archived && !(app.hideDone && t.status === "done") && (!app.fStatus || t.status === app.fStatus) && (!app.fPri || t.priority === app.fPri) && (!kindOf(tp) || t.kind === kindOf(tp)));
 const countKind = (tp, k) => tp.tasks.filter(t => !t.archived && (!k || t.kind === k)).length;
-// Sub-tasks gathered under their group label (set in Edit). Ungrouped ones come first; groups follow in the order they first appear.
+// Tasks gathered under their group label (set in Edit). Ungrouped ones come first; groups follow in the order they first appear.
 function groupsOf(tp) {
   const list = visible(tp), order = [], by = {};
   for (const t of list) { const g = t.group || ""; if (!(g in by)) { by[g] = []; order.push(g); } by[g].push(t); }
@@ -129,11 +129,11 @@ async function addTopic() {
       </TransitionGroup>
     </template>
     <div class="add">
-      <input v-model="drafts[tp.name]" placeholder="Add a sub-task…" enterkeyhint="done" @keydown.enter="addTask(tp)" @keydown.ctrl.enter.prevent="addTask(tp)" />
+      <input v-model="drafts[tp.name]" placeholder="Add a task…" enterkeyhint="done" @keydown.enter="addTask(tp)" @keydown.ctrl.enter.prevent="addTask(tp)" />
       <button class="pri" @click="addTask(tp)">Add</button>
     </div>
     <details v-if="archivedTasks(tp).length" class="sub">
-      <summary>🗃 Archived sub-tasks ({{ archivedTasks(tp).length }})</summary>
+      <summary>🗃 Archived tasks ({{ archivedTasks(tp).length }})</summary>
       <TaskRow v-for="t in archivedTasks(tp)" :key="t.id" :tp="tp" :t="t" show-group @edit="editing = { topic: tp.name, task: t }" />
     </details>
     <div class="acts" style="padding:6px 14px 10px">

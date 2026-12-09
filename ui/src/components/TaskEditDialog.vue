@@ -24,9 +24,9 @@ function pickGroup() {
   if (groupPick.value === NEW) { f.group = ""; nextTick(() => newGroupEl.value && newGroupEl.value.focus()); }
   else f.group = groupPick.value;
 }
-const deps = ref([]);                    // ids of the sub-tasks that must be done first
+const deps = ref([]);                    // ids of the tasks that must be done first
 
-// Sub-tasks that already wait on this one (directly or through others) can't also be its prerequisites: that would be a loop.
+// Tasks that already wait on this one (directly or through others) can't also be its prerequisites: that would be a loop.
 const loopers = computed(() => {
   const out = new Set([props.task.id]), all = tp().tasks;
   let grew = true;
@@ -51,7 +51,7 @@ async function save() {
   } catch (e) { notify(e.message); }       // for example "can't be started yet: finish … first"
 }
 async function del() {
-  if (!await ask("Delete this sub-task?")) return;
+  if (!await ask("Delete this task?")) return;
   await app.runTopics(() => api("/api/task/delete", { topic: props.topic, id: props.task.id }));
   emit("close");
 }
@@ -77,7 +77,7 @@ async function del() {
         </label>
       </div>
       <div v-if="choices.length" style="margin:8px 0 4px">
-        <div style="font-size:12px;color:var(--mute)">Must be done first (this sub-task can't start or finish until these are done)</div>
+        <div style="font-size:12px;color:var(--mute)">Must be done first (this task can't start or finish until these are done)</div>
         <div style="max-height:9.5em;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin-top:4px">
           <label v-for="c in choices" :key="c.id" class="chk" :style="{ opacity: loopers.has(c.id) ? .45 : 1 }">
             <input v-model="deps" type="checkbox" :value="c.id" :disabled="loopers.has(c.id)" />
@@ -94,7 +94,7 @@ async function del() {
           <option :value="NEW">＋ New group…</option>
         </select>
       </label>
-      <label v-if="groupPick === NEW">New group name<input ref="newGroupEl" v-model="f.group" placeholder="e.g. Phase 1 (gathers sub-tasks under one heading)" maxlength="40" /></label>
+      <label v-if="groupPick === NEW">New group name<input ref="newGroupEl" v-model="f.group" placeholder="e.g. Phase 1 (gathers tasks under one heading)" maxlength="40" /></label>
       <label>Doc<input v-model="f.doc" placeholder="file name or path" /></label>
       <label>Notes<textarea v-model="f.notes" rows="2"></textarea></label>
       <div class="flex gap-2 mt-3.5">

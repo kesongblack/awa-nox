@@ -39,7 +39,7 @@ async function del(c) {
       <div v-for="c in sorted" :key="c.id" class="hrow" :class="{ cur: c.id === chat.curConv(topic) }">
         <div class="hmain" @click="pick(c)">
           <b>{{ c.title }}</b>
-          <div class="meta">{{ [c.task_id ? "sub-task chat" : "", (c.count || 0) + " messages", when(c)].filter(Boolean).join(" · ") }}</div>
+          <div class="meta">{{ [c.task_id ? "task chat" : "", (c.count || 0) + " messages", when(c)].filter(Boolean).join(" · ") }}</div>
         </div>
         <template v-if="c.id !== 'general'">
           <button class="mini" title="Rename" @click="rename(c)">✎</button>

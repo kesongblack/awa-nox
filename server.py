@@ -33,7 +33,7 @@ import noxactions  # noqa: E402  (Nox proposes a batch of file/task actions; not
 import noxrules  # noqa: E402  (the user's standing rules for Nox, and suggestions from past chats)
 import noxreview  # noqa: E402  (the weekly review of Nox's chats: suggestions wait until the user accepts or dismisses them)
 import topiccontext  # noqa: E402  (what chat can see: attached files and the rest of the topic)
-import taskrules  # noqa: E402  (order and prerequisites of sub-tasks)
+import taskrules  # noqa: E402  (order and prerequisites of tasks)
 import topics_admin  # noqa: E402  (rename, archive and trash topics)
 import search  # noqa: E402  (one search box for tasks, documents and chats)
 import minutes  # noqa: E402  (meeting minutes and action items, local)
@@ -163,14 +163,14 @@ def clean_task(t):
         out["kind"] = ""
     if not out["id"]:
         out["id"] = secrets.token_hex(3)
-    out["group"] = re.sub(r"\s+", " ", re.sub(r"[|\n\r]", " ", out["group"])).strip()[:40]     # a label to gather sub-tasks under one heading
-    out["archived"] = "1" if out["archived"] in ("1", "true", "True", "yes") else ""     # an archived sub-task is hidden but kept
-    out["depends"] = ",".join(dict.fromkeys(i for i in re.split(r"[,\s]+", out["depends"]) if re.fullmatch(r"[0-9a-f]{3,12}", i)))   # ids of sub-tasks that must be done first
+    out["group"] = re.sub(r"\s+", " ", re.sub(r"[|\n\r]", " ", out["group"])).strip()[:40]     # a label to gather tasks under one heading
+    out["archived"] = "1" if out["archived"] in ("1", "true", "True", "yes") else ""     # an archived task is hidden but kept
+    out["depends"] = ",".join(dict.fromkeys(i for i in re.split(r"[,\s]+", out["depends"]) if re.fullmatch(r"[0-9a-f]{3,12}", i)))   # ids of tasks that must be done first
     return out
 
 
 def task_save(topics, topic_name, raw, side_effects=True):
-    """Create or update one sub-task in `topics` (the list is changed in place; the caller saves it). The ONE place the rules live, so the Tracker
+    """Create or update one task in `topics` (the list is changed in place; the caller saves it). The ONE place the rules live, so the Tracker
     and Nox's accepted actions behave the same: prerequisites/loops, completion log, compliance log, and the next copy of a repeating task."""
     tp = next(t for t in topics if t["name"] == topic_name)
     t = clean_task(raw)
@@ -230,7 +230,7 @@ def ensure_hermes():
 
 
 # Each topic has a "general" conversation (chats/chat.jsonl) plus any number of others, for example one per
-# sub-task (chats/chat-<id>.jsonl). Keeping them apart keeps each conversation short and focused, which is
+# task (chats/chat-<id>.jsonl). Keeping them apart keeps each conversation short and focused, which is
 # faster on a small local model and gives better answers than one long mixed chat.
 GENERAL = "general"
 
@@ -391,16 +391,16 @@ def ask_hermes(topic, text, model=None, conv=None, llm=None):
         cloud.note("topic chat (messages and task list)", topic, tp.get("label"))
     meta = next((c for c in load_convs(topic) if c["id"] == conv_id(conv)), None)
     task = next((t for t in tp["tasks"] if meta and meta.get("task_id") and t["id"] == meta["task_id"]), None)
-    if task:  # a conversation about one sub-task only sees that sub-task: small, focused context
+    if task:  # a conversation about one task only sees that task: small, focused context
         det = "; ".join(f"{k}: {task[k]}" for k in ("status", "priority", "estimate", "due", "repeat", "doc", "notes") if task.get(k))
-        system = (f"You are the user's work assistant. This conversation is about one sub-task, '{task['title']}', "
+        system = (f"You are the user's work assistant. This conversation is about one task, '{task['title']}', "
                   f"in the topic '{topic}'. Details: {det or 'none'}. Be concise and practical.")
     else:
         tasks = "\n".join(f"- [{t['status']}] {t['title']} (due {t['due'] or 'n/a'}, {t['priority'] or 'no'} priority)"
                           + (" [waiting on: " + ", ".join(b["title"] for b in taskrules.blockers(tp, t)) + "]" if taskrules.blockers(tp, t) else "")
                           for t in tp["tasks"] if not t.get("archived")) or "(no tasks yet)"
         system = (f"You are the user's work assistant, helping with the topic '{topic}'. "
-                  f"Be concise and practical. Current sub-tasks:\n{tasks}")
+                  f"Be concise and practical. Current tasks:\n{tasks}")
     if not llm:      # the files attached to this chat, and what the topic's other documents and chats say about the question (local model only)
         try:
             shared = topiccontext.build(sys.modules[__name__], topic, conv, text)
@@ -552,7 +552,7 @@ def hidden_overview(text, cap=40):
 
 def named_overview(text, cap=8, recent=()):
     """The tasks the message names, looked up in CODE (any wording that shares a distinctive title word), with topic, group and state, archived
-    and finished ones too. 3 Dec: asked about "the Finalize presentation feature sub-task under Weekly Monitoring of the PDMS", the 4B model said
+    and finished ones too. 3 Dec: asked about "the Finalize presentation feature task under Weekly Monitoring of the PDMS", the 4B model said
     it couldn't find it although it was in the list (the list had no groups then, and the user said "PDMS" for the full topic name)."""
     arch_topics = set(topics_admin._meta(sys.modules[__name__])["archived"])
     alltasks = [(tp["name"], x) for tp in load_topics() for x in tp["tasks"]]
@@ -611,9 +611,9 @@ def nox_instructions():
         {"id": "nox", "title": "Nox chat (typed)", "text": base + pers("nox"),
          "note": "Then the last 12 messages of the chat, with the app's card records added as notes Nox can't imitate."},
         {"id": "talk", "title": "Talk (voice)", "text": base + pers("talk") + TALK_STYLE, "note": "Same as the typed chat, plus the spoken style at the end."},
-        {"id": "topics", "title": "Topic chats", "text": ("You are the user's work assistant, helping with the topic '[topic]'. Be concise and practical. Current sub-tasks:\n[the topic's tasks]"
+        {"id": "topics", "title": "Topic chats", "text": ("You are the user's work assistant, helping with the topic '[topic]'. Be concise and practical. Current tasks:\n[the topic's tasks]"
                                                        "\n\n[Files attached to the chat and passages from the topic]\n[Your rules for Everywhere, Topic chats and this topic]\n\n" + pers("topics")),
-         "note": "A chat about one sub-task only sees that sub-task."},
+         "note": "A chat about one task only sees that task."},
         {"id": "changes", "title": "Change cards (what to change in tasks, topics, files)", "text": fill(noxactions.PROMPT, cap=noxactions.MAX_ACTIONS),
          "note": "The answer is only a list. Every item is checked against the real Tracker and files, rebuilt from them, and shown on a card; nothing runs until you accept."},
         {"id": "tasks", "title": "New-task cards", "text": fill(noxtasks.PROMPT) + "\n\n--- noticing tasks in ordinary chat ---\n" + fill(noxtasks.AUTO_PROMPT, cap=noxtasks.AUTO_MAX),
@@ -1233,7 +1233,7 @@ def propose_doc(topic, name, instruction, model, llm=None, draft=None):
               "write [TO CONFIRM: what is missing] in its place. Keep the existing structure and wording when editing, "
               "and change only what was asked. Never add a sentence, commitment, deadline, step or detail that the user "
               "did not provide: it is better for the document to be short than to contain something the user did not say.")
-    user = (f"(Background only, do not copy into the document: this is for the work topic '{topic}'. Its current sub-tasks:\n{tasks})\n"
+    user = (f"(Background only, do not copy into the document: this is for the work topic '{topic}'. Its current tasks:\n{tasks})\n"
             f"Document title: {safe_name(name)}\n\n"
             + (f"CURRENT DOCUMENT:\n<<<\n{draft or current}\n>>>\n\n" if (draft or current) else "There is no current document; write a new one.\n\n")
             + f"INSTRUCTION: {instruction}")
@@ -2443,7 +2443,7 @@ class H(BaseHTTPRequestHandler):
                 with LOCK:
                     convs = load_convs(b["topic"])
                     ex = next((c for c in convs if b.get("task_id") and c.get("task_id") == b["task_id"]), None)
-                    if ex is None:  # one conversation per sub-task: asking again just reopens it
+                    if ex is None:  # one conversation per task: asking again just reopens it
                         ex = {"id": secrets.token_hex(4), "title": (b.get("title") or "New chat").strip()[:60] or "New chat",
                               "task_id": b.get("task_id", ""), "created": time.strftime("%Y-%m-%dT%H:%M:%S")}
                         convs.append(ex)
@@ -2826,7 +2826,7 @@ class H(BaseHTTPRequestHandler):
                     taskrules.check_remove(tp, b["id"], "deleted")      # unfinished work waiting on it: refused with a plain message
                     tp["tasks"] = [x for x in tp["tasks"] if x["id"] != b["id"]]
                     taskrules.forget(tp, b["id"])
-                elif path == "/api/task/move":     # put a sub-task just before another one (or at the end)
+                elif path == "/api/task/move":     # put a task just before another one (or at the end)
                     tp = next(t for t in topics if t["name"] == b["topic"])
                     taskrules.move(tp, b["id"], b.get("before", ""))
                 elif path == "/api/topic/delete":
