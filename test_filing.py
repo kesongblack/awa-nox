@@ -54,7 +54,13 @@ server.write_doc(T, "Meeting - PDMS Meeting 2026-12-10", "local-only", "once mor
 check("a copy you removed is not brought back", not copy.exists())
 
 server.write_doc(T, "Compliance log", "local-only", "x")
-check("other documents are not filed", not list(drop.rglob("Compliance*")))
+log = drop / "Current job" / "PDMS" / "Compliance log.docx"
+check("other documents go into the topic folder", log.is_file())
+check("a local-only copy stays local-only, also after a rename", filing.file_label(log, "cloud-allowed") == "local-only")
+log.rename(drop / "renamed.docx")
+check("renamed copy still local-only", filing.file_label(drop / "renamed.docx", "cloud-allowed") == "local-only")
+server.write_doc(T, "Public plan", "cloud-allowed", "x")
+check("a cloud-allowed document's copy follows the topic", filing.file_label(drop / "Current job" / "PDMS" / "Public plan.docx", "cloud-allowed") == "cloud-allowed")
 old = server.doc_path(T, "Meeting - Old 2026-11-30")
 old.write_text("label: local-only\n\nold\n", encoding="utf-8")
 server.write_doc(T, "Meeting - Old 2026-11-30", "local-only", "edited")

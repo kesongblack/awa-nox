@@ -1,8 +1,8 @@
-"""New meeting transcripts, minutes and action items also get a Word copy in the Files folder, under
-<workspace> / <topic> / <meeting title>. The app's own document stays the master: when it changes (an edit, speaker names added after
-transcription) the copy is refreshed, unless you changed, moved or deleted the copy, which is then left alone. Documents that existed
-before are not filed. The recording, when it is kept, is copied beside its transcript. The copies are always treated as local-only.
-Filing never stops a document from being saved."""
+"""New documents also get a Word copy in the Files folder, under <workspace> / <topic>. Meeting transcripts, minutes and action items
+go one folder further, named after the meeting. The app's own document stays the master: when it changes (an edit, speaker names added
+after transcription) the copy is refreshed, unless you changed, moved or deleted the copy, which is then left alone. Documents that
+existed before are not filed. The recording, when it is kept, is copied beside its transcript. Copies of local-only documents, and all
+meeting copies, are treated as local-only. Filing never stops a document from being saved."""
 import hashlib, io, json, os, re, shutil, threading, zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -11,6 +11,7 @@ import dropbox
 import files
 
 PREFIXES = ("Meeting - ", "Minutes - ", "Action items - ")
+LOCAL_MARK = b"nox:local-only"     # kept in the Word file itself, so a copy you move or rename is still known
 RECORD = "filed.json"     # in the workspace's data folder: which copy belongs to which document, and what was written
 _lock = threading.Lock()
 
@@ -38,7 +39,7 @@ def _folder_name(text, fallback):
         return fallback
 
 
-def to_docx(markdown):
+def to_docx(markdown, local_only=True):
     """A plain Word file from the simple text Nox writes: headings, bullets, tick boxes and paragraphs."""
     paras = []
     for line in str(markdown).split("\n"):
@@ -68,6 +69,8 @@ def to_docx(markdown):
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for n, x in parts.items():
             z.writestr(n, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + x)
+        if local_only:
+            z.comment = LOCAL_MARK
     return out.getvalue()
 
 
@@ -84,7 +87,9 @@ def _sha(data):
 
 def _folder(ws, topic, name):
     parts = [_folder_name(ws.record().get("name") or "Current job", "Current job"),
-             _folder_name(short_topic(topic), "Topic"), _folder_name(meeting_title(name), "Meeting")]
+             _folder_name(short_topic(topic), "Topic")]
+    if is_meeting_doc(name):
+        parts.append(_folder_name(meeting_title(name), "Meeting"))
     folder = dropbox.resolve("/".join(parts), must_exist=False)
     folder.mkdir(parents=True, exist_ok=True)
     return folder
@@ -137,10 +142,8 @@ def recording(ws, topic, name, audio):
         return None
 
 
-def saved(ws, topic, name, body, is_new):
+def saved(ws, topic, name, body, is_new, label="local-only"):
     """Called after a document is saved. Returns the copy's path inside the Files folder, or None if nothing was written."""
-    if not is_meeting_doc(name):
-        return None
     try:
         with _lock:
             root = _drop_root()
@@ -148,7 +151,7 @@ def saved(ws, topic, name, body, is_new):
                 return None
             rec = _load(ws)
             key = topic + "/" + name
-            data = to_docx(body)
+            data = to_docx(body, label != "cloud-allowed" or is_meeting_doc(name))
             if is_new:
                 target = _unused(_folder(ws, topic, name), name, ".docx")
             else:
@@ -170,11 +173,16 @@ def saved(ws, topic, name, body, is_new):
 
 
 def file_label(path, otherwise):
-    """The privacy label of a file used in chat: a meeting copy in the Files folder is local-only whatever topic it is asked in."""
+    """The privacy label of a file used in chat: a local-only copy in the Files folder stays local-only whatever topic it is asked in."""
     try:
         p = Path(path).resolve()
-        if is_meeting_doc(p.name) and dropbox.path().resolve() in p.parents:
-            return "local-only"
-    except OSError:
+        if dropbox.path().resolve() in p.parents:
+            if is_meeting_doc(p.name):
+                return "local-only"
+            if p.suffix.lower() == ".docx" and zipfile.is_zipfile(p):
+                with zipfile.ZipFile(p) as z:
+                    if z.comment == LOCAL_MARK:
+                        return "local-only"
+    except (OSError, zipfile.BadZipFile):
         return "local-only"
     return otherwise

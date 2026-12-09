@@ -25,8 +25,8 @@ import passkey  # noqa: E402  (sign in with a passkey: fingerprint, face or scre
 import dio  # noqa: E402  (diagrams: the model describes, AWA lays out and writes a draw.io file)
 import oo  # noqa: E402  (ONLYOFFICE editor running on this laptop: real layout editing)
 import preview  # noqa: E402  (Office change previews and PDF export, through the real Office apps)
-import filing  # noqa: E402  (new meeting documents also go into Files/<workspace>/<topic>/<meeting>)
-import filelib  # noqa: E402  (the Files page: chat uploads and saved documents, read-only)
+import filing  # noqa: E402  (new documents also go into Files/<workspace>/<topic>/<meeting>)
+import filelib  # noqa: E402  (the Files page: recent files and chat uploads, read-only)
 import dropbox  # noqa: E402  (the Files tab: one drop folder, nothing outside it)
 import github  # noqa: E402  (read-only clones of GitHub repositories into the projects folder)
 import gworkspace  # noqa: E402  (Google Drive, Docs, Sheets and Calendar: read first, changes only as proposals you accept)
@@ -1201,7 +1201,7 @@ def write_doc(topic, name, label, body):
     tmp = p.with_suffix(".md.tmp")
     tmp.write_text("label: %s\n\n%s\n" % (label, body.strip("\n")), encoding="utf-8")
     os.replace(tmp, p)
-    filing.saved(WS(), topic, p.stem, body, is_new)
+    filing.saved(WS(), topic, p.stem, body, is_new, label)
 
 
 def list_docs(topic):
@@ -2073,8 +2073,8 @@ class H(BaseHTTPRequestHandler):
             return self.send_json(MEET.get(mid) or {"state": "unknown"})
         if path == "/api/claude/status":
             return self.send_json(claude_code.status())
-        if path == "/api/files/library":     # the Files page: chat uploads and saved topic documents (read-only listing)
-            return self.send_json(filelib.listing(sys.modules[__name__]))
+        if path == "/api/files/library":     # the Files page: recent files and chat uploads (read-only listing)
+            return self.send_json(filelib.listing())
         if path in ("/api/drop/list", "/api/drop/download"):
             from urllib.parse import urlparse, parse_qs
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}

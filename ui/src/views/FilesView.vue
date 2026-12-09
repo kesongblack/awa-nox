@@ -20,25 +20,25 @@ const moving = ref(null);        // the item being moved: pick a folder for it
 async function go(path) {
   err.value = "";
   try { d.value = await api("/api/drop/list?path=" + encodeURIComponent(path || "")); } catch (e) { err.value = e.message; }
+  if (!path) loadLib();
 }
 onMounted(() => go(""));
 
-// Below the drop folder: documents Nox saved in topics (meetings, minutes, reports) and files uploaded in chats. Open or download only.
+// Below the drop folder: the newest files from all its folders, and files uploaded in chats.
 const lib = ref(null), libErr = ref(""), find = ref(""), all = ref({});
 const FIRST = 8;
-async function loadLib() { try { lib.value = await api("/api/files/library"); } catch (e) { libErr.value = e.message; } }
-onMounted(loadLib);
+async function loadLib() { libErr.value = ""; try { lib.value = await api("/api/files/library"); } catch (e) { libErr.value = e.message; } }
 const sections = computed(() => {
   if (!lib.value) return [];
   const q = find.value.trim().toLowerCase();
   const match = s => !q || s.toLowerCase().includes(q);
   return [
-    { id: "documents", title: "Meetings and documents", empty: "No saved documents yet.", rows: lib.value.documents.filter(x => match(x.name + " " + x.topic + " " + x.kind)) },
+    { id: "recent", title: "Recent files", empty: "No files yet.", rows: lib.value.recent.filter(x => match(x.name + " " + x.folder)) },
     { id: "uploads", title: "Uploaded in chats", empty: "Nothing uploaded in chats yet.", rows: lib.value.uploads.filter(x => match(x.name)) },
-  ].map(s => ({ ...s, total: s.rows.length, rows: q || all.value[s.id] ? s.rows : s.rows.slice(0, FIRST) }));
+  ].map(s => ({ ...s, count: s.rows.length, rows: q || all.value[s.id] ? s.rows : s.rows.slice(0, FIRST) }));
 });
-const docHref = x => wsUrl("/api/doc/download?topic=" + encodeURIComponent(x.topic) + "&name=" + encodeURIComponent(x.name));
 const upHref = x => wsUrl("/api/file/download?path=" + encodeURIComponent(x.abs));
+const dropHref = x => "/api/drop/download?path=" + encodeURIComponent(x.path);
 const refresh = () => go(d.value ? d.value.path : "");     // Nox just changed files (an accepted batch)
 onMounted(() => window.addEventListener("awa-files-changed", refresh));
 onBeforeUnmount(() => window.removeEventListener("awa-files-changed", refresh));
@@ -90,7 +90,7 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 <template>
   <div class="files" @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="onDrop">
     <div v-if="over" class="dropzone"><div>Drop to upload into this folder</div></div>
-    <div class="meta" style="margin:0 0 8px">Your drop folder on the laptop is first. Saved meetings, documents and chat uploads are listed below it.</div>
+    <div class="meta" style="margin:0 0 8px">Your folders on the laptop. Your newest files and chat uploads are listed below them.</div>
     <template v-if="d">
       <div class="crumbs">
         <button class="mini" @click="go('')">Files</button>
@@ -122,13 +122,14 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 
       <template v-if="d.parent === null">
         <div v-if="libErr" class="err">{{ libErr }}</div>
-        <input v-if="lib && lib.documents.length + lib.uploads.length > FIRST" v-model="find" class="find" type="search" placeholder="Find a document or upload…" />
+        <input v-if="lib && lib.recent.length + lib.uploads.length > FIRST" v-model="find" class="find" type="search" placeholder="Find a recent file or upload…" />
         <template v-for="s in sections" :key="s.id">
-          <h3 class="sec">{{ s.title }} <span class="meta">{{ s.total }}</span></h3>
-          <template v-if="s.id === 'documents'">
-            <div v-for="x in s.rows" :key="x.topic + '/' + x.name" class="hrow">
-              <div class="hmain" @click="app.openDocFromTask(x.topic, x.name, 'files')"><b>📝 {{ x.name }}</b><div class="meta">{{ x.kind }} · {{ x.topic }} · {{ dt(x.mtime) }}</div></div>
-              <a class="mini" :href="docHref(x)" download>Download</a>
+          <h3 class="sec">{{ s.title }}</h3>
+          <template v-if="s.id === 'recent'">
+            <div v-for="x in s.rows" :key="x.path" class="hrow">
+              <div class="hmain" @click="isAudio(x.name) ? download(x) : app.openFile(x.abs, 'files')"><b>{{ isAudio(x.name) ? "🎧" : "📄" }} {{ x.name }}</b><div class="meta">{{ x.folder ? x.folder.split("/").join(" › ") : "Files" }} · {{ dt(x.mtime) }}</div></div>
+              <button v-if="/\.(docx|xlsx|pptx|drawio)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
+              <a class="mini" :href="dropHref(x)" download>Download</a>
             </div>
           </template>
           <template v-else>
@@ -138,8 +139,8 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
               <a class="mini" :href="upHref(x)" download>Download</a>
             </div>
           </template>
-          <div v-if="!s.total" class="meta">{{ find ? "Nothing matches." : s.empty }}</div>
-          <button v-if="s.total > s.rows.length" class="mini" @click="all[s.id] = true">Show all {{ s.total }}</button>
+          <div v-if="!s.count" class="meta">{{ find ? "Nothing matches." : s.empty }}</div>
+          <button v-if="s.count > s.rows.length" class="mini" @click="all[s.id] = true">Show more</button>
         </template>
       </template>
     </template>
