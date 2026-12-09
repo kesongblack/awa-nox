@@ -19,20 +19,20 @@ const moving = ref(null);        // the item being moved: pick a folder for it
 async function go(path) {
   err.value = "";
   try { d.value = await api("/api/drop/list?path=" + encodeURIComponent(path || "")); } catch (e) { err.value = e.message; }
-  if (!path) loadLib();
 }
-onMounted(() => go(""));
+onMounted(() => { go(""); loadLib(); });
 
-// Below the drop folder: the newest files from all its folders.
+// The search box looks through every file in every folder; below the folders the newest ones are listed.
 const lib = ref(null), libErr = ref(""), find = ref(""), more = ref(false);
-const FIRST = 8;
+const FIRST = 6, MORE = 30;
 async function loadLib() { libErr.value = ""; try { lib.value = await api("/api/files/library"); } catch (e) { libErr.value = e.message; } }
-const matches = computed(() => {
-  const q = find.value.trim().toLowerCase();
-  return (lib.value ? lib.value.recent : []).filter(x => !q || (x.name + " " + x.folder).toLowerCase().includes(q));
+const searching = computed(() => !!find.value.trim());
+const found = computed(() => {
+  const words = find.value.trim().toLowerCase().split(/\s+/);
+  return (lib.value ? lib.value.recent : []).filter(x => words.every(w => (x.name + " " + x.folder).toLowerCase().includes(w)));
 });
-const shown = computed(() => find.value.trim() || more.value ? matches.value : matches.value.slice(0, FIRST));
-const dropHref = x => "/api/drop/download?path=" + encodeURIComponent(x.path);
+const recent = computed(() => (lib.value ? lib.value.recent : []).slice(0, more.value ? MORE : FIRST));
+function openFolder(path) { find.value = ""; go(path); window.scrollTo(0, 0); }
 const refresh = () => go(d.value ? d.value.path : "");     // Nox just changed files (an accepted batch)
 onMounted(() => window.addEventListener("awa-files-changed", refresh));
 onBeforeUnmount(() => window.removeEventListener("awa-files-changed", refresh));
@@ -52,7 +52,7 @@ async function send(files) {
     } catch (e) { problems.push(e.message); }
   }
   if (n) msg.value = n + (n === 1 ? " file" : " files") + " uploaded.";
-  busy.value = false; await go(d.value.path);
+  busy.value = false; await go(d.value.path); loadLib();
   err.value = problems.join(" ");     // (shown after the list reloads, which clears old errors)
 }
 const onPick = e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) send(fs); };
@@ -63,6 +63,7 @@ async function act(path, body, ok) {
   let problem = "";
   try { await api(path, body); msg.value = ok || ""; } catch (e) { problem = e.message; }
   await go(d.value.path);
+  loadLib();
   err.value = problem;
 }
 const newFolder = async () => { const n = await askText("Name of the new folder"); if (n && n.trim()) act("/api/drop/mkdir", { path: d.value.path, name: n.trim() }); };
@@ -73,8 +74,14 @@ async function pickGo(p) { picker.value = await api("/api/drop/list?path=" + enc
 async function moveHere() { const x = moving.value, to = picker.value.path; moving.value = null; picker.value = null; await act("/api/drop/move", { path: x.path, to }, "Moved."); }
 const cancelMove = () => { moving.value = null; picker.value = null; };
 const download = x => { const a = document.createElement("a"); a.href = "/api/drop/download?path=" + encodeURIComponent(x.path); a.download = x.name; document.body.appendChild(a); a.click(); a.remove(); };
-const fileMenu = x => [{ label: "Download", run: () => download(x) }, { label: "Rename", run: () => rename(x) }, { label: "Move", run: () => startMove(x) }, { label: "Delete", danger: true, run: () => remove(x) }];
+const editItem = x => editable(x) ? [{ label: "Edit", run: () => app.openEditor(x.abs, "files") }] : [];
+const fileMenu = x => [...editItem(x), { label: "Download", run: () => download(x) }, { label: "Rename", run: () => rename(x) }, { label: "Move", run: () => startMove(x) }, { label: "Delete", danger: true, run: () => remove(x) }];
 const dirMenu = x => [{ label: "Rename", run: () => rename(x) }, { label: "Move", run: () => startMove(x) }, { label: "Delete", danger: true, run: () => remove(x) }];
+const foundMenu = x => [...editItem(x), { label: "Download", run: () => download(x) }, { label: "Open its folder", run: () => openFolder(x.folder) }];
+const open = x => isAudio(x.name) ? download(x) : app.openFile(x.abs, "files");
+const editable = x => /\.(docx|xlsx|pptx|drawio)$/i.test(x.name);
+const icon = n => isAudio(n) ? "🎧" : /\.(png|jpe?g|webp|bmp|tiff?)$/i.test(n) ? "🖼" : /\.xlsx$/i.test(n) ? "📊" : /\.pptx$/i.test(n) ? "📽" : "📄";
+const where = x => x.folder ? x.folder.split("/").join(" › ") : "Files";
 const isAudio = n => /\.(webm|ogg|m4a|aac|mp3|wav|flac|mp4|opus|mka|wma)$/i.test(n);      // tapping a recording downloads it, to play on the device
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 const dt = t => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -84,47 +91,69 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 <template>
   <div class="files" @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="onDrop">
     <div v-if="over" class="dropzone"><div>Drop to upload into this folder</div></div>
-    <div class="meta" style="margin:0 0 8px">Your folders on the laptop. Your newest files are listed below them.</div>
     <template v-if="d">
-      <div class="crumbs">
-        <button class="mini" @click="go('')">Files</button>
-        <template v-for="c in crumbs()" :key="c.path"><span class="meta" style="margin:0">/</span><button class="mini" @click="go(c.path)">{{ c.name }}</button></template>
-      </div>
-      <div class="flex gap-2" style="margin:8px 0">
-        <label class="pri filebtn">⬆ Upload<input type="file" multiple hidden @change="onPick" /></label>
-        <button @click="newFolder">＋ New folder</button>
-        <button title="Record a meeting or upload a recording; it is transcribed on this laptop and the minutes can follow" @click="ui.meeting = true">🎙 Meeting</button>
-      </div>
-      <div v-if="busy" class="meta">Uploading…</div>
-      <div v-if="msg" class="meta">✅ {{ msg }}</div>
-      <div v-if="err" class="err">{{ err }}</div>
+      <input v-model="find" class="find" type="search" placeholder="🔍 Search all files" aria-label="Search all files" />
 
-      <div v-if="d.parent !== null" class="hrow"><div class="hmain" @click="go(d.parent)"><b>⬆ Up</b></div></div>
-      <div v-for="x in d.dirs" :key="x.path" class="hrow">
-        <div class="hmain" @click="go(x.path)"><b>📁 {{ x.name }}</b><div class="meta">{{ x.items }} item{{ x.items === 1 ? "" : "s" }}</div></div>
-        <span class="wide-only"><button class="mini" @click="rename(x)">Rename</button> <button class="mini" @click="startMove(x)">Move</button> <button class="mini" @click="remove(x)">Delete</button></span>
-        <RowMenu class="narrow-only" :items="dirMenu(x)" />
-      </div>
-      <div v-for="x in d.files" :key="x.path" class="hrow">
-        <div class="hmain" @click="isAudio(x.name) ? download(x) : app.openFile(x.abs, 'files')"><b>{{ isAudio(x.name) ? "🎧" : "📄" }} {{ x.name }}</b><div class="meta">{{ kb(x.size) }} · {{ dt(x.mtime) }}</div></div>
-        <button v-if="/\.(docx|xlsx|pptx|drawio)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
-        <span class="wide-only"><a class="mini" :href="'/api/drop/download?path=' + encodeURIComponent(x.path)" download>Download</a> <button class="mini" @click="rename(x)">Rename</button> <button class="mini" @click="startMove(x)">Move</button> <button class="mini" @click="remove(x)">Delete</button></span>
-        <RowMenu class="narrow-only" :items="fileMenu(x)" />
-      </div>
-      <div v-if="!d.dirs.length && !d.files.length" class="empty">Nothing here yet. Upload a file, or drag files onto this screen.</div>
-      <div class="meta" style="margin-top:10px;word-break:break-all">Folder on the laptop: {{ d.root }}</div>
-
-      <template v-if="d.parent === null">
-        <div v-if="libErr" class="err">{{ libErr }}</div>
-        <h3 class="sec">Recent files</h3>
-        <input v-if="lib && lib.recent.length > FIRST" v-model="find" class="find" type="search" placeholder="Find a recent file…" />
-        <div v-for="x in shown" :key="x.path" class="hrow">
-          <div class="hmain" @click="isAudio(x.name) ? download(x) : app.openFile(x.abs, 'files')"><b>{{ isAudio(x.name) ? "🎧" : "📄" }} {{ x.name }}</b><div class="meta">{{ x.folder ? x.folder.split("/").join(" › ") : "Files" }} · {{ dt(x.mtime) }}</div></div>
-          <button v-if="/\.(docx|xlsx|pptx|drawio)$/i.test(x.name)" class="mini" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
-          <a class="mini" :href="dropHref(x)" download>Download</a>
+      <template v-if="searching">
+        <h3 class="sec">Search results</h3>
+        <div v-if="found.length" class="list">
+          <div v-for="x in found" :key="x.path" class="row">
+            <span class="ico">{{ icon(x.name) }}</span>
+            <div class="hmain" @click="open(x)"><b>{{ x.name }}</b><div class="meta">{{ where(x) }} · {{ dt(x.mtime) }}</div></div>
+            <button v-if="editable(x)" class="mini wide-only" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
+            <RowMenu :items="foundMenu(x)" />
+          </div>
         </div>
-        <div v-if="lib && !matches.length" class="meta">{{ find ? "Nothing matches." : "No files yet." }}</div>
-        <button v-if="matches.length > shown.length" class="mini" @click="more = true">Show more</button>
+        <div v-else class="empty">No file matches “{{ find.trim() }}”.</div>
+      </template>
+
+      <template v-else>
+        <div class="bar3">
+          <label class="act main">⬆ Upload<input type="file" multiple hidden @change="onPick" /></label>
+          <button class="act" @click="newFolder">＋ New folder</button>
+          <button class="act" title="Record a meeting or upload a recording; it is transcribed on this laptop and the minutes can follow" @click="ui.meeting = true">🎙 Meeting</button>
+        </div>
+        <div v-if="busy" class="meta">Uploading…</div>
+        <div v-if="msg" class="meta">✅ {{ msg }}</div>
+        <div v-if="err" class="err">{{ err }}</div>
+
+        <div v-if="d.parent !== null" class="crumbs">
+          <button class="mini" @click="go(d.parent)">← Back</button>
+          <button class="crumb" @click="go('')">Files</button>
+          <template v-for="c in crumbs()" :key="c.path"><span class="sep">›</span><button class="crumb" @click="go(c.path)">{{ c.name }}</button></template>
+        </div>
+        <h3 v-else class="sec">Folders</h3>
+
+        <div v-if="d.dirs.length || d.files.length" class="list">
+          <div v-for="x in d.dirs" :key="x.path" class="row">
+            <span class="ico">📁</span>
+            <div class="hmain" @click="go(x.path)"><b>{{ x.name }}</b><div class="meta">{{ x.items }} item{{ x.items === 1 ? "" : "s" }}</div></div>
+            <RowMenu :items="dirMenu(x)" />
+          </div>
+          <div v-for="x in d.files" :key="x.path" class="row">
+            <span class="ico">{{ icon(x.name) }}</span>
+            <div class="hmain" @click="open(x)"><b>{{ x.name }}</b><div class="meta">{{ kb(x.size) }} · {{ dt(x.mtime) }}</div></div>
+            <button v-if="editable(x)" class="mini wide-only" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
+            <RowMenu :items="fileMenu(x)" />
+          </div>
+        </div>
+        <div v-else class="empty">Nothing here yet. Upload a file, or drag files onto this screen.</div>
+
+        <template v-if="d.parent === null">
+          <div v-if="libErr" class="err">{{ libErr }}</div>
+          <h3 class="sec">Recent files</h3>
+          <div v-if="recent.length" class="list">
+            <div v-for="x in recent" :key="x.path" class="row">
+              <span class="ico">{{ icon(x.name) }}</span>
+              <div class="hmain" @click="open(x)"><b>{{ x.name }}</b><div class="meta">{{ where(x) }} · {{ dt(x.mtime) }}</div></div>
+              <button v-if="editable(x)" class="mini wide-only" title="Edit it in the editor (on a working copy)" @click="app.openEditor(x.abs, 'files')">✎ Edit</button>
+              <RowMenu :items="foundMenu(x)" />
+            </div>
+          </div>
+          <div v-else-if="lib" class="empty">No files yet.</div>
+          <button v-if="!more && lib && lib.recent.length > FIRST" class="mini showmore" @click="more = true">Show more</button>
+          <div class="meta path">Folder on the laptop: {{ d.root }}</div>
+        </template>
       </template>
     </template>
     <div v-else-if="err" class="err">{{ err }}</div>
@@ -141,10 +170,21 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 
 <style scoped>
 .files { position: relative; padding-bottom: 20px; }
-.crumbs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.filebtn { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 10px; cursor: pointer; }
-.hrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.hrow .hmain { flex: 1; min-width: 140px; }
-.sec { margin: 20px 0 6px; font-size: 1em; font-weight: 600; }
-.find { width: 100%; margin: 4px 0 8px; }
+.find { width: 100%; padding: 11px 14px; border-radius: 12px; background: var(--card); }
+.bar3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 4px; }
+.act { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px; font: inherit; font-size: 14px; white-space: nowrap;
+  color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.act.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.sec { margin: 18px 2px 8px; font-size: 13px; font-weight: 600; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 14px 0 8px; }
+.crumb { font: inherit; font-size: 14px; padding: 4px 2px; border: 0; background: none; color: var(--accent); cursor: pointer; }
+.sep { color: var(--mute); }
+.list { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.row { display: flex; gap: 10px; align-items: center; padding: 10px 12px; }
+.row + .row { border-top: 1px solid var(--line); }
+.ico { flex: none; width: 24px; text-align: center; font-size: 18px; }
+.row .hmain { flex: 1; min-width: 0; }
+.row .hmain b { overflow-wrap: anywhere; }
+.showmore { display: block; margin: 8px auto 0; }
+.path { margin-top: 14px; word-break: break-all; }
 </style>

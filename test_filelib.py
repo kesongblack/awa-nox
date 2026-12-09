@@ -39,6 +39,7 @@ r = filelib.recent()
 check("newest first from every folder, no trash, hidden or lock files", [x["name"] for x in r] == ["Meeting - Weekly.docx", "Compliance log.docx", "top.txt"])
 check("each says which folder it is in", [x["folder"] for x in r] == ["Current job/PDMS/Weekly", "Current job/RITC", ""])
 check("each can be opened and downloaded", all(files.inside_roots(x["abs"]).is_file() and dropbox.read_for_download(x["path"]).is_file() for x in r))
+filelib.MAX_RECENT = 10
 for i in range(40):
     put("many/%02d.txt" % i, 5000 + i)
 check("the list stops at its limit", len(filelib.recent()) == filelib.MAX_RECENT)

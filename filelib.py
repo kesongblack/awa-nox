@@ -4,7 +4,7 @@ import os
 
 import dropbox
 
-MAX_RECENT = 30
+MAX_RECENT = 500        # the page shows the newest few; the search box looks through all of these
 
 
 def recent():
