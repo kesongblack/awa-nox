@@ -756,7 +756,7 @@ def chat_messages(system, hist, text, d, kind, model):
     msgs = [{"role": "system", "content": system}]
     note = chatcontext.summary_message(d)
     if note:
-        msgs.append(note)
+        msgs.append({"role": note["role"], "content": note["content"]})   # the model gets role + content only; the privacy label stays on our side
     msgs += noxledger.for_model(kept) + [{"role": "user", "content": text}]
     try:
         ctx = ctx_for(msgs)

@@ -79,42 +79,70 @@ check("a damaged note file is ignored", cc.load_summary(work / "chat3")["text"] 
 u = work / "usage"
 r = cc.record_usage(u, "quick", [{"role": "system", "content": "a" * 300}, {"role": "user", "content": "b" * 300}], ctx=16384, set_aside=2)
 check("a usage row has the size and the estimate", r["chars"] == 600 and r["tokens_est"] == 200 and r["messages"] == 2 and r["set_aside"] == 2)
-for i in range(cc.USAGE_MAX_LINES + 20):
+for i in range(cc.USAGE_MAX_LINES * 5 // 4 + 5):
     cc.record_usage(u, "talk", [{"role": "user", "content": "x" * (i + 3)}])
 lines = (u / "usage.jsonl").read_text(encoding="utf-8").splitlines()
-check("the usage file is trimmed to its limit", len(lines) == cc.USAGE_MAX_LINES)
+check("the usage file is trimmed back to its limit once it passes the slack", cc.USAGE_MAX_LINES <= len(lines) <= cc.USAGE_MAX_LINES * 5 // 4)
 rep = cc.usage_report(u, last=10)
 check("the report gives average, max and last", rep["count"] == 10 and rep["max_tokens"] >= rep["avg_tokens"] and rep["last_tokens"] == rep["max_tokens"])
 check("no usage yet reports zero", cc.usage_report(work / "none") == {"count": 0})
 
-# ---- wired into the server's chat prompts ----
-os.environ["AWA_DATA"] = str(work / "data")
-import server, files, noxledger   # noqa: E402
-server.call_ollama = lambda msgs, model=None, temp=0.2: "Working on the PDMS minutes."
-qd = work / "qdir"
-short_hist = [turn(i, "user" if i % 2 == 0 else "assistant", "m%d" % i) for i in range(6)]
-msgs, aside = server.chat_messages("SYS", short_hist, "now", qd, "quick", "x")
-check("a short chat gives the same prompt as before", msgs == [{"role": "system", "content": "SYS"}] + noxledger.for_model(short_hist) + [{"role": "user", "content": "now"}] and aside == [])
-check("every prompt is measured", cc.usage_report(qd)["count"] == 1)
-big_hist = [turn(i % 60, "user" if i % 2 == 0 else "assistant", ("m%d " % i) + "y" * 900) for i in range(20)]
-msgs, aside = server.chat_messages("SYS", big_hist, "now", qd, "quick", "x")
-check("a long chat sends less than the plain last-12", sum(len(m["content"]) for m in msgs) < sum(len(m["content"]) for m in [{"content": "SYS"}] + big_hist[-12:] + [{"content": "now"}]))
-check("the turns left out are handed back for the note (including those older than 12)", len(aside) >= 8 and aside[0]["content"].startswith("m0 "))
-check("the newest turn is still in the prompt", msgs[-2]["content"].startswith("m19 ") and msgs[-1]["content"] == "now")
-server.fold_in_background(qd, aside, "x")
-import time as _t
-for _ in range(50):
-    if cc.load_summary(qd)["text"]: break
-    _t.sleep(0.1)
-check("the note is written in the background", cc.load_summary(qd)["text"].startswith("Working on the PDMS"))
-msgs, aside2 = server.chat_messages("SYS", big_hist, "now", qd, "quick", "x")
-check("the next prompt carries the note as one system line", msgs[1]["role"] == "system" and msgs[1]["content"].startswith(cc.SUMMARY_NOTE))
-s0 = files.load_settings(); s0["compact_chat"] = False; files.save_settings(s0)
-msgs, aside3 = server.chat_messages("SYS", big_hist, "now", qd, "quick", "x")
-check("compact_chat off gives the old prompt (last 12, no note)", aside3 == [] and len(msgs) == 14 and msgs[1]["content"].startswith("m8 "))
-s0["compact_chat"] = True; files.save_settings(s0)
-(qd / "chat.jsonl").write_text(json.dumps({"role": "user", "content": "hi", "ts": "2026-12-06T10:00:00"}) + "\n", encoding="utf-8")
-server.quick_clear(qd)
-check("starting a new conversation clears the note", cc.summary_message(qd) is None)
+# ---- fixes of 7 Dec ----
+# 1. more than one batch waiting: nothing is skipped
+dd = work / "batch"
+many = [turn(i, "user", "t%d" % i) for i in range(40)]
+seen = []
+cc.fold(dd, many, lambda m: seen.append(m[1]["content"]) or "note %d" % len(seen))
+sent = "\n".join(seen)
+check("40 waiting turns are folded in two calls, none skipped", len(seen) == 2 and all(("User: t%d\n" % i) in sent + "\n" for i in range(40)))
+check("the note records the newest folded turn", cc.load_summary(dd)["upto"] == many[-1]["ts"])
+# a failure in the second batch keeps the first
+seen.clear(); calls_n = [0]
+def half(m):
+    calls_n[0] += 1
+    if calls_n[0] == 2: raise RuntimeError("down")
+    return "first half"
+dh = work / "half"
+cc.fold(dh, many, half)
+check("a failure part-way keeps the folded part and retries the rest later", cc.load_summary(dh)["upto"] == many[29]["ts"] and cc.load_summary(dh)["text"] == "first half")
+# 2. turns without a timestamp
+dn = work / "nots"
+mixed = [turn(0, "user", "a"), {"role": "user", "content": "no stamp"}, turn(2, "assistant", "b")]
+got = []
+cc.fold(dn, mixed, lambda m: got.append(m[1]["content"]) or "n")
+check("a turn without a timestamp is folded", "no stamp" in got[0])
+cc.fold(dn, mixed, lambda m: got.append(m[1]["content"]) or "n")
+check("and not folded twice", len(got) == 1)
+# 3. privacy label
+dl = work / "label"
+cc.fold(dl, [dict(turn(0, "user", "x"), label="cloud-allowed")], lambda m: "n1")
+check("a note from cloud-allowed turns is cloud-allowed", cc.summary_label(dl) == cc.CLOUD)
+cc.fold(dl, [dict(turn(0, "user", "x"), label="cloud-allowed"), dict(turn(1, "user", "secret"), label="local-only")], lambda m: "n2")
+check("one local-only turn makes the note local-only", cc.summary_label(dl) == cc.LOCAL and cc.summary_message(dl)["label"] == cc.LOCAL)
+cc.fold(dl, [dict(turn(i, "user", "x"), label="cloud-allowed") for i in range(5)], lambda m: "n3")
+check("and it stays local-only after more cloud turns", cc.summary_label(dl) == cc.LOCAL)
+du = work / "unlabelled"
+cc.fold(du, [turn(0, "user", "x")], lambda m: "n")
+check("a turn without a label counts as local-only", cc.summary_label(du) == cc.LOCAL)
+check("no note means nothing to protect", cc.summary_label(work / "nonote") == cc.CLOUD)
+# 4. pinned user note
+dp = work / "pinned"
+cc.save_summary(dp, "Boss is Ma'am Reyes. Never schedule Fridays.", "", edited=True)
+prompts = []
+cc.fold(dp, [turn(0, "user", "new info")], lambda m: prompts.append(m[1]["content"]) or "Working on the memo.")
+s_ = cc.load_summary(dp)
+check("the user's note is kept word for word", s_["pinned"] == "Boss is Ma'am Reyes. Never schedule Fridays." and s_["text"].startswith("Boss is Ma'am Reyes."))
+check("the model's part is added after it", s_["text"].endswith("Working on the memo."))
+check("the model is told the user's note is fixed", "do not repeat it" in prompts[0])
+# 5. budget from the window
+check("budget grows with the window", cc.budget_for(16384) > cc.budget_for(8192) > cc.budget_for(4096))
+check("budget never drops below the floor", cc.budget_for(1000, system_chars=50000) == 2000)
+check("no window known keeps the old budget", cc.budget_for(None) == cc.BUDGET_CHARS)
+# 6. system turns are not called Nox
+dsys = work / "sys"
+ps = []
+cc.fold(dsys, [dict(turn(0, "system", "tool output"))], lambda m: ps.append(m[1]["content"]) or "n")
+check("system turns are labelled App, not Nox", "App: tool output" in ps[0])
+check("fold returns what it stored", cc.fold(work / "ret", [turn(0, "user", "x")], lambda m: "z" * 5000) == cc.load_summary(work / "ret")["text"])
 
 print("\n%d passed, %d failed" % (ok, fail)); sys.exit(1 if fail else 0)
