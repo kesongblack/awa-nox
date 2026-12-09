@@ -12,6 +12,8 @@ import IconSend from "./IconSend.vue";
 import TaskProposals from "./TaskProposals.vue";
 import { cardAnswer, cardFromHistory, liveCardId, looksActionable, noteCard, wantsActions, wantsTask } from "../lib/taskintent";
 import ActionBatch from "./ActionBatch.vue";
+import { openRemember } from "../lib/remember";
+const lastUser = i => { for (let k = i - 1; k >= 0; k--) if (msgs.value[k].role === "user") return msgs.value[k].content; return ""; };
 
 // A floating button that opens a quick chat with the assistant on any screen. It needs no topic, always uses the LOCAL model
 // (never the cloud) and keeps its own history, so it never mixes into your topic chats. Long-press the button (or tap the mic)
@@ -251,6 +253,7 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
           <TaskProposals v-if="m.proposals" :items="m.proposals" style="margin:0;flex:1" @done="n => { m.proposals = null; m.content = n ? 'Added ' + n + ' task' + (n === 1 ? '' : 's') + ' to the tracker.' : 'OK, I left the tracker alone.'; m.local = true; }" />
           <ActionBatch v-else-if="m.batch" chat-answer :plan="m.batch" :skipped="m.skipped" :offers="m.offers" style="margin:0;flex:1" />
           <div v-else class="msg" :class="[m.role, { pending: m.pending, err: m.error }]"><span v-if="m.voice && m.role === 'user'" title="Said out loud">🎙 </span>{{ m.content }}</div>
+          <button v-if="m.role === 'assistant' && !m.pending && !m.error && !m.proposals && !m.batch && m.content" class="mini remb" title="Teach Nox from this reply" aria-label="Remember this" @click="openRemember(lastUser(i), m.content)">Remember</button>
         </div>
       </div>
       <div v-if="hint" class="noxhint">{{ hint }}</div>

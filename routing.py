@@ -12,7 +12,7 @@ stay as the default; nothing here replaces them.
 
 The same matching is in the app (ui/src/lib/taskintent.js, setRouting); test_routing.py and test_intent.mjs use the same examples.
 Standard library only."""
-import json, os, re
+import json, os, re, threading
 from pathlib import Path
 
 import files
@@ -107,15 +107,36 @@ def _first(phrases, text):
     return None
 
 
+_NOCOUNT = threading.local()      # the Test box looks without counting: a test run is not a use
+
+
+def _count(kind, phrase, route):
+    """A phrase fired for real: note it on its Teach Nox entry (for the unused-rule flags)."""
+    if getattr(_NOCOUNT, "on", False):
+        return
+    try:
+        t = _teach()
+        if t:
+            want = "route_phrase" if kind == "add" else "block_phrase"
+            ids = [e["id"] for e in t[0].entries() if e["kind"] == want and e.get("route") == route and e.get("phrase") == phrase]
+            t[0].touch(ids[:1])
+    except Exception:
+        pass
+
+
 def decide(route, text, data=None):
     """(result, phrase, kind): result is False if a BLOCK phrase matches, True if an ADD phrase matches, None if the user's phrases say nothing."""
     d = (data or load()).get(route) or {"add": [], "block": []}
     t = text or ""
     p = _first(d["block"], t)
     if p:
+        if data is None:
+            _count("block", p, route)
         return False, p, "block"
     p = _first(d["add"], t)
     if p:
+        if data is None:
+            _count("add", p, route)
         return True, p, "add"
     return None, None, None
 
@@ -123,6 +144,15 @@ def decide(route, text, data=None):
 def explain(text):
     """For the Settings test box: for each route, what the user's phrases say, what the built-in lists say, and what really happens."""
     import noxactions, noxtasks   # here, not at the top: both of them import this file
+    _NOCOUNT.on = True
+    try:
+        return _explain(text)
+    finally:
+        _NOCOUNT.on = False
+
+
+def _explain(text):
+    import noxactions, noxtasks
     data = load()
     fns = {"task": noxtasks.wants_task, "action": noxactions.wants_actions}
     out = {}

@@ -1531,7 +1531,7 @@ def teach_overview():
     ws, sh = teach_stores()
     muted = {e.get("target") for e in ws.entries() if e["kind"] == "mute" and e.get("enabled", True)}
     return {"workspace": workspace.current_id(), "entries": ws.entries(), "everywhere": [dict(e, muted=e["id"] in muted) for e in sh.entries()],
-            "topics": [t["name"] for t in load_topics()], "defaults": {r: v["label"] for r, v in routing.ROUTES.items()}}
+            "unused": teach.unused_ids(ws.entries() + sh.entries()), "topics": [t["name"] for t in load_topics()], "defaults": {r: v["label"] for r, v in routing.ROUTES.items()}}
 
 
 def teach_change(action, b):
@@ -2305,6 +2305,29 @@ class H(BaseHTTPRequestHandler):
                 try:
                     if path == "/api/teach/test":
                         return self.send_json(teach_test(b))
+                    if path == "/api/teach/history":
+                        ws, _sh = teach_stores()
+                        return self.send_json({"history": ws.history_list(), "everywhere": _sh.history_list(50)})
+                    if path == "/api/teach/undo":      # b: {"layer": "workspace"|"everywhere", "n": line number}
+                        ws, _sh = teach_stores()
+                        (_sh if b.get("layer") == "everywhere" else ws).undo(int(b.get("n", -1)))
+                        return self.send_json(teach_overview())
+                    if path == "/api/teach/remember/draft":     # the local model proposes ONE entry from the exchange; nothing is saved
+                        d = teach.draft_from_exchange(lambda m: call_ollama(m, MODELS[0]["id"], 0.2), b.get("user", ""), b.get("reply", ""), b.get("correction", ""))
+                        d["scope"] = {"workspace": workspace.current_id(), **({"topic": b["topic"]} if b.get("topic") else {})}
+                        return self.send_json({"draft": d})
+                    if path == "/api/teach/remember/save":      # only on the user's tap: the checks run first, a privacy note needs "confirm"
+                        ws, _sh = teach_stores()
+                        e = b.get("entry") or {}
+                        text = str(e.get("text") or e.get("phrase") or "")
+                        note = teach.privacy_flag(text)
+                        if note and not b.get("confirm"):
+                            return self.send_json({"needs_confirm": note})
+                        everywhere = (e.get("scope") or {}).get("workspace") == "*"
+                        if e.get("kind") == "instruction" and noxrules.locked_problem(text):
+                            raise teach.TeachError(noxrules.locked_problem(text))
+                        (_sh if everywhere else ws).add(e, source="remember")
+                        return self.send_json(dict(teach_overview(), saved=True))
                     if path == "/api/teach/check":      # before saving: conflicts, the privacy note, and (optionally) a model check
                         return self.send_json(teach_check(b))
                     if path in ("/api/teach/entry-update", "/api/teach/entry-remove"):     # any entry of this workspace (Disable older, Delete...)

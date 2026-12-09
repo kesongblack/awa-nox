@@ -20,6 +20,8 @@ import JobDialog from "./components/JobDialog.vue";
 import LockScreen from "./components/LockScreen.vue";
 import SearchView from "./views/SearchView.vue";
 import VentingView from "./views/VentingView.vue";
+import RememberDialog from "./components/RememberDialog.vue";
+import { remember } from "./lib/remember";
 import ClaudeCodeDialog from "./components/ClaudeCodeDialog.vue";
 import CloudPreviewDialog from "./components/CloudPreviewDialog.vue";
 import QuickNox from "./components/QuickNox.vue";
@@ -165,6 +167,7 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
   <PickerDialog v-if="ui.picker" />
   <GitHubDialog v-if="ui.github" />
   <GoogleDialog v-if="ui.google" />
+  <RememberDialog v-if="remember.open" />
   <DialogHost />
   <HistoryDialog v-if="ui.history" />
   <MeetingDialog v-if="ui.meeting" />

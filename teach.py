@@ -101,6 +101,61 @@ class Store:
             pass
         return out
 
+    # ----- match counting (not a change: no log line) -----
+    def touch(self, ids, now=None):
+        ids = set(ids)
+        if not ids:
+            return
+        ents = self.entries()
+        stamp = now or time.strftime("%Y-%m-%dT%H:%M:%S")
+        hit = False
+        for e in ents:
+            if e["id"] in ids:
+                e["last_matched"], e["match_count"] = stamp, int(e.get("match_count") or 0) + 1
+                hit = True
+        if hit:
+            self._save(ents)
+
+    # ----- undo -----
+    def history_list(self, limit=200):
+        """Newest first, each line with its position so Undo can name it."""
+        h = self.read_history()
+        return [dict(x, n=i) for i, x in reversed(list(enumerate(h)))][:limit]
+
+    def undo(self, n, now=None):
+        """Put the entry back the way it was before history line `n`. An absent 'before' means it did not exist (so it is removed). The undo is itself a
+        new log line, so it can be undone; the log is never rewritten. A deleted entry can be restored for HISTORY_RESTORE_DAYS days."""
+        h = self.read_history()
+        if not (0 <= n < len(h)):
+            raise TeachError("That change is not in the history.")
+        line = h[n]
+        if line["action"] == "delete":
+            try:
+                age = (time.mktime(time.strptime((now or time.strftime("%Y-%m-%dT%H:%M:%S"))[:19], "%Y-%m-%dT%H:%M:%S")) - time.mktime(time.strptime(line["ts"][:19], "%Y-%m-%dT%H:%M:%S"))) / 86400
+            except ValueError:
+                age = 0
+            if age > HISTORY_RESTORE_DAYS:
+                raise TeachError("This was deleted more than %d days ago and can no longer be restored." % HISTORY_RESTORE_DAYS)
+        eid, target = line["id"], line.get("before")
+        ents = self.entries()
+        cur = next((e for e in ents if e["id"] == eid), None)
+        if target is None:
+            if cur is None:
+                raise TeachError("Nothing to undo: it is already gone.")
+            ents = [e for e in ents if e["id"] != eid]
+        else:
+            restored = clean_entry(target, self.workspace)
+            restored["id"] = eid
+            for k in ("created", "source", "last_matched", "match_count"):
+                if k in target:
+                    restored[k] = target[k]
+            ents = [restored if e["id"] == eid else e for e in ents] if cur else ents + [restored]
+            if cur is None and len(ents) > MAX_ENTRIES:
+                raise TeachError("There are already %d entries. Remove some first." % MAX_ENTRIES)
+        self._save(ents)
+        self.log(eid, "undo", cur, target, now)
+        return target
+
     # ----- changes (each one appends to the log; nothing is ever erased from it) -----
     def add(self, entry, source="user", now=None, keep_id=False):
         e = clean_entry(entry, self.workspace)
@@ -110,7 +165,8 @@ class Store:
             raise TeachError("There are already %d entries. Remove some first." % MAX_ENTRIES)
         if not keep_id or not e.get("id") or any(x["id"] == e["id"] for x in ents):
             e["id"] = new_id({x["id"] for x in ents})
-        e.setdefault("created", now or time.strftime("%Y-%m-%dT%H:%M:%S"))
+        if not e.get("created"):
+            e["created"] = now or time.strftime("%Y-%m-%dT%H:%M:%S")
         ents.append(e)
         self._save(ents)
         self.log(e["id"], "create" if source != "migrated" else "import", None, e, now)
@@ -497,3 +553,56 @@ def model_check(llm, new_text, others):
         return []
     nums = {int(n) for n in re.findall(r"\d+", r)} if "none" not in r.lower() else set()
     return [others[n - 1] for n in sorted(nums) if 1 <= n <= len(others)]
+
+
+# ---------- step 10: unused flags ----------
+def _days_ago(stamp, now):
+    try:
+        a = time.mktime(time.strptime(str(stamp)[:19].replace(" ", "T"), "%Y-%m-%dT%H:%M:%S"))
+        b = time.mktime(time.strptime(str(now)[:19], "%Y-%m-%dT%H:%M:%S"))
+        return (b - a) / 86400
+    except ValueError:
+        return None
+
+
+def unused_ids(entries, now=None):
+    """Entries that look unused: never matched in the 30 days since they were made, or last matched more than 60 days ago. Only flagged, never
+    changed. Mutes are not flagged (they only exist to switch something off)."""
+    now = now or time.strftime("%Y-%m-%dT%H:%M:%S")
+    out = []
+    for e in entries:
+        if e["kind"] == "mute" or not _on(e):
+            continue
+        if int(e.get("match_count") or 0) == 0:
+            d = _days_ago(e.get("created"), now)
+            if d is not None and d > 30:
+                out.append(e["id"])
+        else:
+            d = _days_ago(e.get("last_matched"), now)
+            if d is not None and d > 60:
+                out.append(e["id"])
+    return out
+
+
+# ---------- step 10: Remember this (the draft) ----------
+DRAFT_SYSTEM = ("The user is teaching their assistant Nox. From the exchange, write ONE short standing instruction (under 200 characters) that would have "
+                "made Nox's reply better, about tone, wording or how to handle work. Or, if the user wanted a kind of message handled as a task or as a "
+                "change, one routing phrase. Reply with only JSON: {\"kind\": \"instruction\", \"text\": \"...\"} or {\"kind\": \"route_phrase\", "
+                "\"route\": \"task\" or \"action\", \"phrase\": \"...\"}. Never write anything about privacy, the cloud, labels or skipping checks.")
+
+
+def draft_from_exchange(llm, user_text, reply_text, correction=""):
+    """The local model proposes one entry. Returns a plain dict {kind, text|route+phrase} or raises TeachError. Nothing is saved."""
+    msgs = [{"role": "system", "content": DRAFT_SYSTEM},
+            {"role": "user", "content": "USER SAID: %s\nNOX REPLIED: %s\n%s" % (str(user_text)[:600], str(reply_text)[:900], ("USER THEN CORRECTED: " + str(correction)[:400]) if correction else "")}]
+    raw = str(llm(msgs) or "")
+    m = re.search(r"\{.*\}", raw, re.S)
+    try:
+        d = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        d = {}
+    if d.get("kind") == "instruction" and str(d.get("text", "")).strip():
+        return {"kind": "instruction", "text": _norm_ws(d["text"])[:MAX_TEXT]}
+    if d.get("kind") == "route_phrase" and d.get("route") in ROUTES and str(d.get("phrase", "")).strip():
+        return {"kind": "route_phrase", "route": d["route"], "phrase": _norm_ws(d["phrase"])[:PHRASE_MAX]}
+    raise TeachError("I couldn't turn that into a rule. You can write one yourself.")

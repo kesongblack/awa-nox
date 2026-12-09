@@ -246,3 +246,5 @@ select option{background:var(--card);color:var(--ink)}
 .ventmsg.user{align-self:flex-end}
 .ventinput{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
 .ventinput textarea{flex:1}
+
+.remb{align-self:flex-end;opacity:.7;font-size:12px}

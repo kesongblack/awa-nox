@@ -205,6 +205,11 @@ def relevant(srv, text="", topic="", where=None):
     t = _teach(srv)
     if t:       # Teach Nox: Everywhere, then this workspace, then the topic (same selection rules, see teach.select)
         picked, _ = teach.select(t[1].entries(), t[0].entries(), text, topic, where)
+        try:        # used for real: note it (a rule used in a prompt whose topic is in play counts as matched)
+            t[0].touch([e["id"] for l, e in picked if l != "everywhere"])
+            t[1].touch([e["id"] for l, e in picked if l == "everywhere"])
+        except Exception:
+            pass
         return [{"id": e["id"], "text": e["text"], "scope": e["scope"].get("topic", ""), "where": e.get("where", ""), "layer": layer} for layer, e in picked]
     rules = load(srv)
     if not rules:

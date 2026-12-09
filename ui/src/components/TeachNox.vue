@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref, watch } from "vue";
 import { api } from "../api";
 import { ask, notify } from "../lib/dialogs";
 import NoxRules from "./NoxRules.vue";
@@ -15,7 +15,14 @@ const t = reactive({ text: "", topic: "", where: "", res: null, busy: false });
 
 async function load() { try { data.value = await api("/api/teach"); err.value = ""; } catch (e) { err.value = e.message; } }
 async function call(action, body) { try { data.value = await api("/api/teach/" + action, body); err.value = ""; } catch (e) { notify(e.message); } }
-const issues = ref([]);
+const issues = ref([]), hist = ref([]);
+async function loadHistory() { try { hist.value = (await api("/api/teach/history", {})).history; err.value = ""; } catch (e) { err.value = e.message; } }
+async function undo(h) { try { data.value = await api("/api/teach/undo", { layer: "workspace", n: h.n }); await loadHistory(); } catch (e) { notify(e.message); } }
+const ACT = { create: "Added", edit: "Changed", enable: "Turned on", disable: "Turned off", delete: "Deleted", import: "Moved in", undo: "Undone" };
+const what = h => { const e = h.after || h.before || {}; return e.text || e.phrase || (e.alias && e.alias.name) || h.id; };
+const unusedEntries = () => ((data.value && data.value.entries) || []).filter(e => (data.value.unused || []).includes(e.id));
+async function nudge(e, what_) { if (what_ === "disable") await call("entry-update", { id: e.id, enabled: false }); else if (what_ === "delete") await call("entry-remove", { id: e.id }); }
+watch(tab, v => { if (v === "history") loadHistory(); });
 async function addEverywhere() {
   const x = draft.value.trim(); if (!x) return;
   let c;
@@ -40,7 +47,7 @@ onMounted(load);
 <template>
   <h3 id="set-teach" class="sh">Teach Nox <span v-if="wsx.current" class="meta" style="margin:0">· {{ wsx.current.name }}</span></h3>
   <div class="seg" role="tablist" aria-label="Teach Nox" style="margin:6px 0 10px">
-    <button v-for="o in [['rules', 'Rules'], ['routing', 'Routing words'], ['test', 'Test']]" :key="o[0]" role="tab" :aria-selected="tab === o[0]" :class="{ on: tab === o[0] }" @click="tab = o[0]">{{ o[1] }}</button>
+    <button v-for="o in [['rules', 'Rules'], ['routing', 'Routing words'], ['history', 'History'], ['test', 'Test']]" :key="o[0]" role="tab" :aria-selected="tab === o[0]" :class="{ on: tab === o[0] }" @click="tab = o[0]">{{ o[1] }}</button>
   </div>
   <div v-if="err" class="err">{{ err }}</div>
 
@@ -63,11 +70,25 @@ onMounted(load);
       <div class="hint">Older: {{ textOf(c.ids[0]) }}<br />Newer: {{ textOf(c.ids[1]) }}</div>
       <button class="mini" @click="issues = issues.filter(x => x !== c)">Keep both</button> <button class="mini" @click="disableOlder(c)">Disable older</button>
     </div>
+    <div v-if="unusedEntries().length" class="card" style="margin:6px 0">
+      <b>Possibly unused</b> <span class="hint" style="margin:0">(never matched in 30 days, or not for 60). Nothing is removed unless you choose.</span>
+      <div v-for="e in unusedEntries()" :key="e.id" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0"><span class="pill">unused</span><span style="flex:1">{{ e.text || e.phrase || (e.alias && e.alias.name) }}</span>
+        <button class="mini" @click="nudge(e, 'disable')">Disable</button><button class="mini" @click="nudge(e, 'delete')">Delete</button><button class="mini" @click="data.unused = data.unused.filter(x => x !== e.id)">Keep</button></div>
+    </div>
     <div class="hint">This workspace's own rules (a pill shows Workspace or the topic):</div>
     <NoxRules />
   </template>
 
   <RoutingWords v-else-if="tab === 'routing'" />
+
+  <template v-else-if="tab === 'history'">
+    <div class="hint">Every change to this workspace's rules, newest first. Undo can itself be undone. Deleted entries can be brought back for 90 days.</div>
+    <div v-if="!hist.length" class="hint">Nothing yet.</div>
+    <div v-for="h in hist" :key="h.n" style="display:flex;gap:8px;align-items:center;margin:5px 0;flex-wrap:wrap">
+      <span class="meta" style="margin:0;min-width:9.5em">{{ h.ts.replace("T", " ").slice(0, 16) }}</span><span class="pill">{{ ACT[h.action] || h.action }}</span><span style="flex:1;min-width:8em">{{ what(h) }}</span>
+      <button class="mini" @click="undo(h)">Undo</button>
+    </div>
+  </template>
 
   <template v-else>
     <div class="hint">Type a sentence to see what Nox would do with it. Nothing is sent to a model and nothing is counted as used.</div>
