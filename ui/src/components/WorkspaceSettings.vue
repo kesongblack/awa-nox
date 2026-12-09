@@ -4,7 +4,7 @@ import { api } from "../api";
 import { ask, askText, notify } from "../lib/dialogs";
 import { useWorkspaces } from "../stores/workspace";
 
-// Settings > Workspaces: rename, the label NEW topics and documents start with, archive. (Retention comes with the clean-up step.)
+// Settings > Workspaces: rename, the label NEW topics and documents start with, archive.
 const wsx = useWorkspaces();
 const all = ref([]), err = ref("");
 const live = computed(() => all.value.filter(w => !w.archived));
@@ -23,6 +23,16 @@ async function add() {
   const n = await askText("Name of the new workspace", "", { ok: "Create", title: "New workspace" });
   if (n && n.trim()) await call("create", { name: n.trim() });
 }
+const keepFor = (w, k) => (w.retention && w.retention[k]) || "";
+async function setRet(w, k, v) { const n = v === "" ? null : parseInt(v, 10); if (n !== null && !(n >= 1)) { notify("Enter a number of days, or leave it empty to keep forever."); return load(); } await call("update", { id: w.id, retention: { [k]: n } }); }
+const pv = ref(null);
+async function previewClean() { try { pv.value = await api("/api/retention"); } catch (e) { notify(e.message); } }
+const mb = b => (b / 1048576).toFixed(1) + " MB";
+async function cleanNow() {
+  const n = pv.value.venting.messages + pv.value.audio.length;
+  if (!n || !(await ask("Move " + pv.value.venting.messages + " old venting message(s) and " + pv.value.audio.length + " old recording(s) (" + mb(pv.value.audio_bytes) + ") to the clean-up folder? Nothing is erased: they are set aside in the retention-trash folder and can be put back. Tasks and documents are never touched.", { ok: "Move them", title: "Clean up" }))) return;
+  try { const r = await api("/api/retention/apply", {}); pv.value = null; notify("Moved " + r.venting + " venting message(s) and " + r.audio + " recording(s) aside."); } catch (e) { notify(e.message); }
+}
 onMounted(load);
 </script>
 
@@ -36,6 +46,10 @@ onMounted(load);
       <button class="mini" @click="rename(w)">Rename</button>
       <button v-if="live.length > 1" class="mini" @click="archive(w)">Archive</button>
     </div>
+    <div class="hint" style="margin-top:6px">Keep for (days; empty = forever):
+      <label>venting <input type="number" min="1" style="width:5em" :value="keepFor(w, 'venting_days')" @change="setRet(w, 'venting_days', $event.target.value)" /></label>
+      <label>recordings <input type="number" min="1" style="width:5em" :value="keepFor(w, 'audio_days')" @change="setRet(w, 'audio_days', $event.target.value)" /></label>
+    </div>
     <label class="hint" style="display:block;margin-top:6px">New topics and documents start as
       <select :value="w.default_label" @change="setLabel(w, $event.target.value)"><option value="local-only">local-only (recommended)</option><option value="cloud-allowed">cloud-allowed</option></select>
     </label>
@@ -43,4 +57,13 @@ onMounted(load);
   </div>
   <div v-if="archived.length" class="hint">Archived: <span v-for="w in archived" :key="w.id">{{ w.name }} <button class="mini" @click="restore(w)">Bring back</button> </span></div>
   <button class="mini" @click="add">+ New workspace</button>
+  <h3 class="sh">Clean up old items</h3>
+  <p class="hint">Looks for venting messages and meeting recordings older than the limits above. You see the list first; then they are set aside (not erased). Tasks, documents and chats are never touched. Venting is shared, so the shortest limit applies to it.</p>
+  <button class="mini" @click="previewClean">Show what would be moved</button>
+  <div v-if="pv" class="card" style="margin:8px 0">
+    <div>{{ pv.venting.days ? pv.venting.messages + " venting message(s) older than " + pv.venting.days + " days" : "Venting is kept forever." }}</div>
+    <div v-for="a in pv.audio" :key="a.path" class="meta" style="margin:2px 0">🎙 {{ a.path }} · {{ a.age_days }} days · {{ mb(a.bytes) }}</div>
+    <div v-if="!pv.audio.length" class="meta">No old recordings.</div>
+    <button class="mini" style="margin-top:6px" :disabled="!(pv.venting.messages + pv.audio.length)" @click="cleanNow">Move them aside</button>
+  </div>
 </template>

@@ -42,6 +42,7 @@ import jobs  # noqa: E402  (scheduled jobs: reports written on a schedule by the
 import speakers  # noqa: E402  (Stage 5: who said what, local)
 import live  # noqa: E402  (Stage 5: live transcription while a meeting is being recorded)
 import teach  # noqa: E402  (Teach Nox: rules, routing phrases and shortcut names in one store)
+import retention
 import venting  # noqa: E402  (the venting chat: local model only, its own folder, shared by every workspace)
 import wsstore  # noqa: E402  (the list of workspaces)
 import workspace  # noqa: E402  (the one place that knows where a workspace keeps its data)
@@ -1872,6 +1873,8 @@ class H(BaseHTTPRequestHandler):
             return self.send_json(gworkspace.status())
         if path == "/api/venting/history":      # (device-wide: never looks at the workspace)
             return self.send_json({"messages": venting.history(DATA), "local_only": True})
+        if path == "/api/retention":            # preview only: what the clean-up would move to the trash
+            return self.send_json(retention.preview(DATA))
         if path == "/api/all":                  # the All view (device-wide, read-only)
             return self.send_json(all_overview())
         if path == "/api/workspaces":          # the workspaces in use (device-wide: it works even when the app's remembered workspace is gone)
@@ -2282,6 +2285,8 @@ class H(BaseHTTPRequestHandler):
                 model = b.get("model") if b.get("model") in {m["id"] for m in MODELS} else MODELS[0]["id"]
                 text = str(b.get("text", ""))
                 return self.send_json({"job": start_job(b["cid"], "venting|chat", lambda: venting.ask(DATA, text, lambda msgs: call_ollama(msgs, model, 0.6), files.load_settings()))})
+            if path == "/api/retention/apply":      # moves (never erases) what the preview listed
+                return self.send_json(retention.apply(DATA))
             if path.startswith("/api/workspaces/"):
                 try:
                     workspaces_change(path.rsplit("/", 1)[1], b)
@@ -2833,7 +2838,7 @@ def _in_workspace(fn):
     """Run a request handler inside the workspace the request names (see H.bind_workspace)."""
     def run(self):
         path = self.path.split("?")[0]
-        if path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/workspaces", "/api/venting", "/api/all")) and not self.bind_workspace():
+        if path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/workspaces", "/api/venting", "/api/all", "/api/retention")) and not self.bind_workspace():
             return
         try:
             return fn(self)
