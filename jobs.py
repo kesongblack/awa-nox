@@ -322,10 +322,12 @@ def tick(srv):
 def start(srv, every=20):
     def loop():
         while True:
-            try:
-                tick(srv)
-            except Exception:
-                pass
+            for ws_id in workspace.active_ids(srv.DATA):       # one pass per workspace in use
+                try:
+                    with workspace.using(ws_id):
+                        tick(srv)
+                except Exception:
+                    pass
             time.sleep(every)
     threading.Thread(target=loop, daemon=True, name="awa-jobs").start()
 

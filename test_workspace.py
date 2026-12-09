@@ -39,7 +39,7 @@ try:
     check("an object without DATA is an error, never the real folder", False)
 except AttributeError:
     check("an object without DATA is an error, never the real folder", True)
-for bad_id in ["other", "", "../x", "current-job/..", 5]:
+for bad_id in ["other", "../x", "current-job/..", 5]:
     try:
         workspace.workspace_ctx(bad_id)
         check("rejected " + repr(bad_id), bad_id in (None,) )

@@ -41,6 +41,7 @@ import persona  # noqa: E402  (the assistant's personality, local chat only)
 import jobs  # noqa: E402  (scheduled jobs: reports written on a schedule by the local model)
 import speakers  # noqa: E402  (Stage 5: who said what, local)
 import live  # noqa: E402  (Stage 5: live transcription while a meeting is being recorded)
+import wsstore  # noqa: E402  (the list of workspaces)
 import workspace  # noqa: E402  (the one place that knows where a workspace keeps its data)
 WS = workspace.workspace_ctx  # WS() = the paths of the current workspace (step 1: always the one existing data folder)
 DATA = Path(os.environ.get("AWA_DATA", Path.home() / "AWA-data"))
@@ -780,7 +781,7 @@ def fold_in_background(d, aside, model):
             chatcontext.fold(d, aside, lambda m: call_ollama(m, model, 0.2))
         finally:
             _FOLD_LOCK.release()
-    threading.Thread(target=run, daemon=True).start()
+    threading.Thread(target=workspace.carry(run), daemon=True).start()
 
 
 def ask_quick(text, model=None, acting=False):
@@ -1252,7 +1253,7 @@ def start_job(cid, topic, fn):
                 JOBS[cid].update(status="done", reply=fn())
             except Exception as e:
                 JOBS[cid].update(status="error", error=str(e))
-    threading.Thread(target=work, daemon=True).start()
+    threading.Thread(target=workspace.carry(work), daemon=True).start()
     return cid
 
 
@@ -1396,7 +1397,7 @@ def meeting_run(mid, topic, title, language, conv, audio, nspk=0):
         s2 = files.load_settings()
         if s2.get("speaker_labels", True) and nspk != 1 and speakers.available():
             write_meta(audio, st)       # the transcript is ready now; the speaker labels follow in the background
-            threading.Thread(target=speakers_run, args=(mid, topic, title, name, audio, nspk, started, res, md0), daemon=True).start()
+            threading.Thread(target=workspace.carry(speakers_run), args=(mid, topic, title, name, audio, nspk, started, res, md0), daemon=True).start()
             return
         if not s2.get("keep_recordings", True):
             Path(audio).unlink(missing_ok=True)
@@ -1409,7 +1410,7 @@ def meeting_start(mid, topic, title, language, conv, audio, nspk=0):
     if not stt.available():
         raise RuntimeError("Speech-to-text isn't ready yet (the Whisper model is missing).")
     MEET[mid] = {"id": mid, "topic": topic, "title": title, "state": "queued", "started": time.time()}
-    threading.Thread(target=meeting_run, args=(mid, topic, title, language, conv, audio, nspk), daemon=True).start()
+    threading.Thread(target=workspace.carry(meeting_run), args=(mid, topic, title, language, conv, audio, nspk), daemon=True).start()
     return MEET[mid]
 
 
@@ -1509,8 +1510,48 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
         ".webmanifest": "application/manifest+json", ".png": "image/png"}
 
 
+def workspaces_overview():
+    """What the app needs to draw the switcher: the workspaces in use, and (until it has been seen) what the migration moved."""
+    import wsmigrate
+    mig = wsmigrate.status(DATA)
+    return {"workspaces": [{k: r[k] for k in ("id", "name", "color", "icon", "default_label", "archived") if k in r} for r in wsstore.list_all(DATA, True)] if wsstore.exists(DATA) else [{"id": workspace.DEFAULT_ID, "name": "Current job", "color": "#4f7", "icon": "briefcase", "default_label": "local-only", "archived": False}],
+            "migration": ({"counts": mig.get("counts"), "message": wsmigrate.summary_text(mig["counts"]), "seen": bool(mig.get("seen"))} if mig and mig.get("done") else None)}
+
+
+def workspaces_change(action, b):
+    if action == "create":
+        wsstore.create(DATA, b.get("name"), ws_id=b.get("id") or None, default_label=b.get("default_label", "local-only"), retention=b.get("retention"))
+    elif action == "update":
+        wsstore.update(DATA, b.get("id"), **{k: b[k] for k in ("name", "color", "icon", "default_label", "retention", "template_dir") if k in b})
+    elif action == "archive":
+        wsstore.set_archived(DATA, b.get("id"), bool(b.get("archived", True)))
+    elif action == "reorder":
+        wsstore.reorder(DATA, b.get("order") or [])
+    elif action == "migration-seen":
+        import wsmigrate
+        st = wsmigrate.status(DATA)
+        if st:
+            st["seen"] = True
+            (DATA / wsmigrate.FLAG).write_text(json.dumps(st, indent=2), encoding="utf-8")
+    else:
+        raise wsstore.WorkspaceError("Unknown action.")
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "AWA/0.1"
+
+    def bind_workspace(self):
+        """Every request works inside one workspace: X-Workspace header (or ?ws=). An unknown or archived id is refused. No id is fine while
+        only one workspace exists; with several, anything that touches a workspace's data is refused (fail closed) until the app says which."""
+        from urllib.parse import urlparse, parse_qs
+        req = (self.headers.get("X-Workspace") or "").strip() or (parse_qs(urlparse(self.path).query).get("ws") or [""])[0].strip()
+        try:
+            workspace.bind(workspace.resolve(req or None, DATA))
+            return True
+        except workspace.WorkspaceError:
+            workspace.unbind()
+            self.send_json({"error": "Unknown workspace.", "code": "workspace_unknown"}, 400)
+            return False
 
     def handle_one_request(self):
         self._t0 = time.monotonic()      # so the log shows how long each request took (a slow screen: is it the laptop or the connection?)
@@ -1709,6 +1750,8 @@ class H(BaseHTTPRequestHandler):
             return
         if path == "/api/google/status":
             return self.send_json(gworkspace.status())
+        if path == "/api/workspaces":          # the workspaces in use (device-wide: it works even when the app's remembered workspace is gone)
+            return self.send_json(workspaces_overview())
         if path == "/api/topics":
             with LOCK:
                 return self.send_json({"topics": load_topics(), "status": STATUS, "priority": PRIORITY, "kind": KIND})
@@ -2106,6 +2149,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"error": "locked"}, 401)      # a recording pass covers only its own recording
             if path == "/api/settings/upload_dir":
                 return self.send_json(files.set_upload_dir(b.get("path", ""), bool(b.get("move", True))))
+            if path.startswith("/api/workspaces/"):
+                try:
+                    workspaces_change(path.rsplit("/", 1)[1], b)
+                except wsstore.WorkspaceError as e:
+                    return self.send_json({"error": str(e)}, 400)
+                return self.send_json(workspaces_overview())
             if path == "/api/chat":
                 return self.send_json({"job": start_job(b["cid"], b["topic"] + "|" + conv_id(b.get("conv")), lambda: ask_hermes(b["topic"], b["text"], b.get("model"), b.get("conv")))})
             if path == "/api/quick":
@@ -2326,7 +2375,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json({"error": "No such job."}, 404)
                 if jid in jobs.RUNNING:
                     return self.send_json({"error": "This job is already running."}, 409)
-                threading.Thread(target=jobs.run, args=(sys.modules[__name__], jid, "manual"), daemon=True).start()
+                threading.Thread(target=workspace.carry(jobs.run), args=(sys.modules[__name__], jid, "manual"), daemon=True).start()
                 return self.send_json({"ok": True})
             if path == "/api/meeting/speakers":   # rename "Speaker 1" -> "Jon" throughout a transcript
                 topic, name = b["topic"], b["name"]
@@ -2601,8 +2650,30 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"error": "unknown topic"}, 404)
         except taskrules.TaskRuleError as e:
             return self.send_json({"error": str(e)}, 400)
+        except workspace.WorkspaceRequired:
+            return self.send_json({"error": "Say which workspace.", "code": "workspace_required"}, 400)
         except Exception as e:
             return self.send_json({"error": str(e)}, 500)
+
+
+def _in_workspace(fn):
+    """Run a request handler inside the workspace the request names (see H.bind_workspace)."""
+    def run(self):
+        path = self.path.split("?")[0]
+        if path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/workspaces")) and not self.bind_workspace():
+            return
+        try:
+            return fn(self)
+        except workspace.WorkspaceRequired:
+            return self.send_json({"error": "Say which workspace.", "code": "workspace_required"}, 400)
+        finally:
+            workspace.unbind()
+    run.__name__ = fn.__name__
+    return run
+
+
+H.do_GET = _in_workspace(H.do_GET)
+H.do_POST = _in_workspace(H.do_POST)
 
 
 class OOBridge(BaseHTTPRequestHandler):
