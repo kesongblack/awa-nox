@@ -41,6 +41,7 @@ import persona  # noqa: E402  (the assistant's personality, local chat only)
 import jobs  # noqa: E402  (scheduled jobs: reports written on a schedule by the local model)
 import speakers  # noqa: E402  (Stage 5: who said what, local)
 import live  # noqa: E402  (Stage 5: live transcription while a meeting is being recorded)
+import venting  # noqa: E402  (the venting chat: local model only, its own folder, shared by every workspace)
 import wsstore  # noqa: E402  (the list of workspaces)
 import workspace  # noqa: E402  (the one place that knows where a workspace keeps its data)
 WS = workspace.workspace_ctx  # WS() = the paths of the current workspace (step 1: always the one existing data folder)
@@ -1767,6 +1768,8 @@ class H(BaseHTTPRequestHandler):
             return
         if path == "/api/google/status":
             return self.send_json(gworkspace.status())
+        if path == "/api/venting/history":      # (device-wide: never looks at the workspace)
+            return self.send_json({"messages": venting.history(DATA), "local_only": True})
         if path == "/api/workspaces":          # the workspaces in use (device-wide: it works even when the app's remembered workspace is gone)
             return self.send_json(workspaces_overview())
         if path == "/api/topics":
@@ -2166,6 +2169,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"error": "locked"}, 401)      # a recording pass covers only its own recording
             if path == "/api/settings/upload_dir":
                 return self.send_json(files.set_upload_dir(b.get("path", ""), bool(b.get("move", True))))
+            if path == "/api/venting":
+                model = b.get("model") if b.get("model") in {m["id"] for m in MODELS} else MODELS[0]["id"]
+                text = str(b.get("text", ""))
+                return self.send_json({"job": start_job(b["cid"], "venting|chat", lambda: venting.ask(DATA, text, lambda msgs: call_ollama(msgs, model, 0.6), files.load_settings()))})
             if path.startswith("/api/workspaces/"):
                 try:
                     workspaces_change(path.rsplit("/", 1)[1], b)
@@ -2677,7 +2684,7 @@ def _in_workspace(fn):
     """Run a request handler inside the workspace the request names (see H.bind_workspace)."""
     def run(self):
         path = self.path.split("?")[0]
-        if path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/workspaces")) and not self.bind_workspace():
+        if path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/workspaces", "/api/venting")) and not self.bind_workspace():
             return
         try:
             return fn(self)

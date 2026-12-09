@@ -19,6 +19,7 @@ import MeetingDialog from "./components/MeetingDialog.vue";
 import JobDialog from "./components/JobDialog.vue";
 import LockScreen from "./components/LockScreen.vue";
 import SearchView from "./views/SearchView.vue";
+import VentingView from "./views/VentingView.vue";
 import ClaudeCodeDialog from "./components/ClaudeCodeDialog.vue";
 import CloudPreviewDialog from "./components/CloudPreviewDialog.vue";
 import QuickNox from "./components/QuickNox.vue";
@@ -128,6 +129,7 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
       <button role="menuitem" @click="go('tracker')">Tracker</button>
       <button role="menuitem" @click="go('chat')">History</button>
       <button role="menuitem" @click="go('files')">Files</button>
+      <button role="menuitem" @click="go('venting')">Venting 🔒</button>
       <hr />
       <button role="menuitem" @click="go('search')">Search</button>
       <button role="menuitem" @click="goSettings">Settings</button>
@@ -138,6 +140,7 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
   <main v-if="!app.locked" :class="{ chatpage: app.tab === 'chat' }">
     <QuickNox v-if="app.tab === 'home'" home />
     <SearchView v-else-if="app.tab === 'search'" />
+    <VentingView v-else-if="app.tab === 'venting'" />
     <TodayView v-else-if="app.tab === 'today'" />
     <TrackerView v-else-if="app.tab === 'tracker'" />
     <ChatView v-else-if="app.tab === 'chat'" />

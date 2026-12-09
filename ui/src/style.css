@@ -238,3 +238,11 @@ select option{background:var(--card);color:var(--ink)}
 .wsdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;flex:none}
 .wschip .wsdot{margin-right:0}
 .wsmenu{right:auto;left:10px}
+/* venting */
+.ventpage{display:flex;flex-direction:column;height:calc(100dvh - 130px)}
+.ventbadge{font-size:13px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:4px 0 8px}
+.ventmsgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.ventmsg{max-width:85%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;background:var(--card);border:1px solid var(--line)}
+.ventmsg.user{align-self:flex-end}
+.ventinput{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+.ventinput textarea{flex:1}

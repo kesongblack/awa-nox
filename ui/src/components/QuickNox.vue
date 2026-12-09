@@ -221,6 +221,7 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
     <div v-if="open" class="noxsheet" :class="{ home }" :role="home ? 'region' : 'dialog'" :aria-label="'Quick chat with ' + name">
       <div class="noxhead">
         <span class="noxav"><NoxIcon :size="26" /></span><b>{{ name }}</b><span class="meta" style="margin:0">local only</span>
+        <button class="mini" title="Vent: a private chat that never leaves this device" aria-label="Venting (private)" @click="open = false; app.goTab('venting')">Vent 🔒</button>
         <button class="mini" title="Saves this conversation and starts a fresh one" aria-label="New chat" @click="newChat">New</button>
         <button class="mini" title="Saved conversations" aria-label="History" @click="view === 'chat' ? showHistory() : (view = 'chat')">{{ view === 'chat' ? 'History' : 'Back' }}</button>
         <button v-if="!home" class="mini" title="Close" aria-label="Close" @click="open = false">✕</button>

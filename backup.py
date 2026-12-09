@@ -24,6 +24,8 @@ SKIP_DIRS = {"tmp", "cloud-sandbox"}          # scratch folders: nothing worth k
 
 def is_audio(rel):
     parts = rel.parts
+    if len(parts) > 3 and parts[0] == "workspaces" and parts[2] == "data":      # another workspace's recordings are kept the same way
+        parts = parts[3:]
     return len(parts) >= 5 and parts[0] == "topics" and parts[2] == "meetings" and parts[4].startswith("audio.")
 
 
