@@ -36,7 +36,7 @@ def settings_path():
 
 def load_settings():
     s = {"folders": [], "ask_overwrite": True, "docx_engine": "auto", "track_changes": True, "upload_dir": "",
-         "claude_model": "claude-sonnet-5-5", "claude_effort": "medium",
+         "claude_model": "claude-sonnet-5-5", "claude_effort": "medium", "cloud_auto": False,
          "stt_language": "", "stt_device": "cuda", "keep_recordings": True, "live_transcribe": True, "auto_tasks": True, "nox_change_intro": "describe", "speaker_labels": True, "tts_voice": "af_heart", "tts_speed": 1.0,
          "persona_enabled": True, "persona_name": "Nox", "persona_style": "", "persona_address": "", "persona_notes": ""}
     try:

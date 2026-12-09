@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useApp } from "../stores/app";
 import { useUi } from "../stores/ui";
+import { api } from "../api";
 
 // The cloud gate's preview: exactly what would leave the laptop. Approve it, or stay local.
 const app = useApp();
@@ -9,10 +10,15 @@ const ui = useUi();
 const dlg = ref(null);
 const pv = ui.cloudPreview.pv;
 const showText = ref(false);
+const always = ref(false);      // "don't ask again": saved only when this one is approved
 let answered = false;
 
 onMounted(() => dlg.value.showModal());
 function finish(ok) { if (answered) return; answered = true; dlg.value && dlg.value.close(); ui.answerCloud(ok); }
+async function send() {
+  if (always.value) { try { await api("/api/settings/set", { cloud_auto: true }); await app.loadSettings(); } catch (e) { /* this one still sends; it will ask again next time */ } }
+  finish(true);
+}
 // A blocked request can often be fixed by marking the topic cloud-allowed.
 async function allowTopic() {
   await app.setTopicLabel(app.chatTopic, "cloud-allowed");
@@ -52,7 +58,11 @@ const labelPill = l => l === "cloud-allowed" ? "☁ cloud-allowed" : "🔒 local
       <button class="pri w-full" @click="finish(false)">OK, keep it local</button>
     </template>
     <template v-else>
-      <button class="pri w-full mb-1.5" @click="finish(true)">Yes, send to the cloud</button>
+      <label v-if="!pv.warnings.length" class="meta" style="display:flex;gap:8px;align-items:center;margin:0 0 10px">
+        <input v-model="always" type="checkbox" style="width:20px;height:20px;flex:none" />
+        <span>Don't ask again. You can turn this back on in Settings, under Cloud.</span>
+      </label>
+      <button class="pri w-full mb-1.5" @click="send">Yes, send to the cloud</button>
       <button class="ghost w-full" @click="finish(false)">No, keep it local</button>
     </template>
   </dialog>

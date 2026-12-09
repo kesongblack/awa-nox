@@ -56,7 +56,7 @@ def set_upload_folder(body: Body):
 
 
 # settings that are simply on or off
-SWITCHES = ("ask_overwrite", "track_changes", "speaker_labels", "live_transcribe", "keep_recordings", "auto_tasks", "persona_enabled")
+SWITCHES = ("ask_overwrite", "track_changes", "speaker_labels", "live_transcribe", "keep_recordings", "auto_tasks", "persona_enabled", "cloud_auto")
 
 
 @router.post("/settings/set")
