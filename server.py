@@ -25,6 +25,7 @@ import passkey  # noqa: E402  (sign in with a passkey: fingerprint, face or scre
 import dio  # noqa: E402  (diagrams: the model describes, AWA lays out and writes a draw.io file)
 import oo  # noqa: E402  (ONLYOFFICE editor running on this laptop: real layout editing)
 import preview  # noqa: E402  (Office change previews and PDF export, through the real Office apps)
+import filing  # noqa: E402  (new meeting documents also go into Files/<workspace>/<topic>/<meeting>)
 import filelib  # noqa: E402  (the Files page: chat uploads and saved documents, read-only)
 import dropbox  # noqa: E402  (the Files tab: one drop folder, nothing outside it)
 import github  # noqa: E402  (read-only clones of GitHub repositories into the projects folder)
@@ -1030,7 +1031,7 @@ def ask_file(topic, conv, path, question, model, llm=None, pages=""):
     """A question about a file in an allowed folder (same access rules and readers as editing). For a PDF, `pages` limits what is read."""
     f = files.read_file(path, pages)
     if llm:
-        cloud.note("file", f["name"], topic_label(topic))
+        cloud.note("file", f["name"], filing.file_label(f["path"], topic_label(topic)))
     if not llm:
         topiccontext.remember(f["path"], pages, f["text"])       # so the next message in this chat can still see the file without reading it again
     return ask_text(topic, conv, f["name"], f["text"], question, model, "📁", llm, extra_note=f.get("note", ""),
@@ -1095,7 +1096,7 @@ def run_action(a, llm=None):
     if t == "propose_file":
         rp = files.inside_roots(a["path"])
         if llm:
-            cloud.note("file", rp.name, topic_label(topic))
+            cloud.note("file", rp.name, filing.file_label(rp, topic_label(topic)))
         mdl = next((m for m in MODELS if m["id"] == model), MODELS[0])["id"]
         return files.propose(a["path"], a["instruction"], llm or (lambda msgs: call_ollama(msgs, mdl)))
     raise ValueError("Unknown action.")
@@ -1191,7 +1192,8 @@ def write_doc(topic, name, label, body):
     """Writes the document; the previous copy is kept in .versions/ so nothing is ever lost."""
     p = doc_path(topic, name)
     p.parent.mkdir(parents=True, exist_ok=True)
-    if p.exists():
+    is_new = not p.exists()
+    if not is_new:
         vdir = docs_dir(topic) / ".versions" / safe_name(name)
         vdir.mkdir(parents=True, exist_ok=True)
         (vdir / (time.strftime("%Y%m%d-%H%M%S") + ".md")).write_text(p.read_text(encoding="utf-8"), encoding="utf-8")
@@ -1199,6 +1201,7 @@ def write_doc(topic, name, label, body):
     tmp = p.with_suffix(".md.tmp")
     tmp.write_text("label: %s\n\n%s\n" % (label, body.strip("\n")), encoding="utf-8")
     os.replace(tmp, p)
+    filing.saved(WS(), topic, p.stem, body, is_new)
 
 
 def list_docs(topic):
