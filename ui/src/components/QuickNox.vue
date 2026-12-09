@@ -10,6 +10,10 @@ import { useUi } from "../stores/ui";
 import NoxIcon from "./NoxIcon.vue";
 import TalkScreen from "./TalkScreen.vue";
 import IconSend from "./IconSend.vue";
+import CloudSwitch from "./CloudSwitch.vue";
+import ModelPicker from "./ModelPicker.vue";
+import TopicScope from "./TopicScope.vue";
+import { useChat } from "../stores/chat";
 import TaskProposals from "./TaskProposals.vue";
 import { cardAnswer, cardFromHistory, liveCardId, looksActionable, noteCard, wantsActions, wantsTask } from "../lib/taskintent";
 import ActionBatch from "./ActionBatch.vue";
@@ -22,6 +26,7 @@ const lastUser = i => { for (let k = i - 1; k >= 0; k--) if (msgs.value[k].role 
 const props = defineProps({ home: Boolean });   // home: the Nox-first layout's front screen (the same chat, as a page instead of a pop-up)
 const app = useApp();
 const ui = useUi();
+const chat = useChat();
 const open = ref(false);
 const msgs = ref([]);
 const text = ref("");
@@ -44,7 +49,7 @@ async function load() {
   try {
     const h = (await api("/api/quick/history")).messages;
     cardFromHistory(h);        // a follow-up to a waiting or declined card goes back to the card
-    msgs.value = h.map(m => ({ role: m.role, voice: !!m.voice, content: !m.card ? m.content : (m.content || "").replace(/^\(Tracker card\)\s*/, "📋 ") }));
+    msgs.value = h.map(m => ({ role: m.role, voice: !!m.voice, cloud: !!m.cloud, content: !m.card ? m.content : (m.content || "").replace(/^\(Tracker card\)\s*/, "📋 ") }));
   }
   catch (e) { hint.value = e.message; }
   scroll();
@@ -65,7 +70,7 @@ async function resumePending() {
     let j; try { j = await api("/api/chatjob/" + jobs[0]); } catch (e) { continue; }
     if (j.status === "done" || j.status === "error") break;
   }
-  try { msgs.value = (await api("/api/quick/history")).messages.map(m => ({ role: m.role, content: !m.card ? m.content : (m.content || "").replace(/^\(Tracker card\)\s*/, "📋 ") })); } catch (e) { slot.pending = false; slot.content = "The reply is ready: reopen this chat to see it."; }
+  try { msgs.value = (await api("/api/quick/history")).messages.map(m => ({ role: m.role, cloud: !!m.cloud, content: !m.card ? m.content : (m.content || "").replace(/^\(Tracker card\)\s*/, "📋 ") })); } catch (e) { slot.pending = false; slot.content = "The reply is ready: reopen this chat to see it."; }
   busy.value = false; resuming = false; scroll();
 }
 async function loadName() {
@@ -80,6 +85,16 @@ function wantHistory() { ui.noxHistory = false; open.value = true; load().then(s
 watch(() => ui.noxHistory, v => { if (v && props.home) wantHistory(); });
 // The + menu (Nox-first): the same Add menu as the Classic chat bar, limited to what works without a topic.
 const plusOpen = ref(false);
+const plusKind = ref("");        // set while the + menu is asking which topic
+const togglePlus = () => { plusKind.value = ""; plusOpen.value = !plusOpen.value; };
+// Documents, files, code and slash commands belong to a topic: pick it, and the same screen switches to it with that ready.
+function openTopic(name) {
+  plusOpen.value = false;
+  ui.chatIntent = plusKind.value;
+  app.chatTopic = name;
+  if (!props.home) open.value = false;
+  app.goTab("chat");
+}
 const awayClose = e => { if (plusOpen.value && !(e.target.closest && e.target.closest(".menu, .plus"))) plusOpen.value = false; };
 onMounted(() => document.addEventListener("pointerdown", awayClose));
 onBeforeUnmount(() => document.removeEventListener("pointerdown", awayClose));
@@ -95,6 +110,26 @@ const unBack = registerBack(10, () => {
 onBeforeUnmount(unBack);
 watch(open, v => { if (v) { view.value = "chat"; loadName(); load().then(() => ta.value && ta.value.focus()); } else { stopSpeaking(); } });
 
+// Cloud on: the message goes to Claude through the same gate as everywhere else (you see exactly what would leave, and approve it).
+// Claude is not given the tracker, files or anything said to the model on the laptop.
+async function sendCloud(t) {
+  busy.value = true; hint.value = "";
+  const action = { type: "nox", text: t };
+  let pv;
+  try { pv = await api("/api/cloud/preview", { action }); } catch (e) { hint.value = e.message; busy.value = false; return; }
+  if (!(await ui.askCloud(pv))) { busy.value = false; return; }
+  text.value = "";
+  msgs.value.push({ role: "user", content: t, cloud: true });
+  msgs.value.push({ role: "assistant", content: "…", pending: true, cloud: true });
+  const slot = msgs.value[msgs.value.length - 1];
+  scroll();
+  try {
+    slot.content = await runJob("/api/cloud/send", { action, hash: pv.hash, approved: true });
+    if (app.voiceMode && slot.content) { const v = app.voice || (await app.loadVoice()); speak(slot.content, { voice: v.voice, speed: v.speed }).catch(() => {}); }
+  } catch (e) { slot.content = e.message; slot.error = true; }
+  slot.pending = false; busy.value = false; scroll();
+}
+
 async function send() {
   const t = text.value.trim();
   if (!t || busy.value) return;
@@ -105,6 +140,7 @@ async function send() {
     window.dispatchEvent(new CustomEvent("awa-card-answer", { detail: { ans, said: t } }));
     return;
   }
+  if (app.cloudOn) { await sendCloud(t); return; }
   text.value = ""; hint.value = ""; busy.value = true;
   msgs.value.push({ role: "user", content: t });
   const slot = { role: "assistant", content: "…", pending: true };
@@ -172,6 +208,16 @@ async function newChat() {
 // History: the saved conversations. Tap one to read it, then continue it or delete it (delete moves it to a trash folder).
 const view = ref("chat");        // chat | list | thread
 const voiceShared = ref(true);   // typed chat and Talk share one history: no separate voice list
+const topicChats = ref([]);       // every topic's conversations, listed under the saved Nox chats
+async function loadTopicChats() {
+  const all = await Promise.all(app.topics.map(async t => (await chat.loadConvs(t.name)).filter(c => c.count).map(c => ({ ...c, topic: t.name }))));
+  topicChats.value = all.flat().sort((a, b) => (b.last || "").localeCompare(a.last || ""));
+}
+function openTopicChat(c) {
+  app.chatTopic = c.topic; chat.switchConv(c.topic, c.id);
+  if (!props.home) open.value = false;
+  app.goTab("chat");
+}
 const threads = ref([]), voiceThreads = ref([]), voiceNow = ref(0), picked = ref(null), pickedMsgs = ref([]), pickedVoice = ref(false);
 async function showHistory() {
   hint.value = "";
@@ -180,6 +226,7 @@ async function showHistory() {
     const vt = await api("/api/talk/threads");
     voiceThreads.value = vt.threads; voiceShared.value = !!vt.shared;
     voiceNow.value = vt.shared ? 0 : (await api("/api/talk/history")).messages.length;
+    await loadTopicChats();
     view.value = "list";
   } catch (e) { hint.value = e.message; }
 }
@@ -239,12 +286,13 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
     <div v-else-if="!home" class="noxdim" aria-hidden="true" @click="open = false"></div>
     <div v-if="open" class="noxsheet" :class="{ home }" :role="home ? 'region' : 'dialog'" :aria-label="'Quick chat with ' + name">
       <div class="noxhead">
-        <span class="noxav"><NoxIcon :size="26" /></span><b>{{ name }}</b><span class="meta" style="margin:0">local</span>
+        <span class="noxav"><NoxIcon :size="26" /></span><b>{{ name }}</b><span class="meta" style="margin:0">{{ app.cloudOn ? "cloud" : "local" }}</span>
         <button class="mini" title="Vent: a private chat that never leaves this device" aria-label="Venting (private)" @click="open = false; app.goTab('venting')">Vent 🔒</button>
         <button class="mini" title="Saves this conversation and starts a fresh one" aria-label="New chat" @click="newChat">＋ New chat</button>
         <button class="mini" title="Saved conversations" aria-label="History" @click="view === 'chat' ? showHistory() : (view = 'chat')">{{ view === 'chat' ? 'History' : 'Back' }}</button>
         <button v-if="!home" class="mini" title="Close" aria-label="Close" @click="open = false">✕</button>
       </div>
+      <TopicScope v-if="home && view === 'chat'" class="noxscope" />
       <div v-if="view === 'list'" class="noxmsgs">
         <button v-if="msgs.length" class="noxthread" @click="view = 'chat'"><b>Current chat</b><span class="meta" style="margin:0">{{ msgs.length }} messages · tap to go back to it</span></button>
         <div class="meta" style="margin:0"><b>Saved chats</b> (this workspace)</div>
@@ -254,8 +302,9 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
         <button v-if="voiceNow && !voiceShared" class="noxthread" @click="openThread({ id: 'current', title: 'Current voice conversation', count: voiceNow }, true)"><b>Current voice conversation</b><span class="meta" style="margin:0">{{ voiceNow }} messages</span></button>
         <div v-if="!voiceShared && !voiceNow && !voiceThreads.length" class="meta">No voice conversations yet. Talk with the headphones button and they are saved here.</div>
         <button v-for="t in voiceThreads" :key="t.id" class="noxthread" @click="openThread(t, true)"><b>🎧 {{ t.title }}</b><span class="meta" style="margin:0">{{ fmtDate(t.id) }} · {{ t.count }} messages</span></button>
+        <div v-if="topicChats.length" class="meta" style="margin:8px 0 0"><b>Topic conversations</b></div>
+        <button v-for="c in topicChats" :key="c.topic + '|' + c.id" class="noxthread" @click="openTopicChat(c)"><b>{{ c.title }}</b><span class="meta" style="margin:0">{{ c.topic }} · {{ c.count }} messages</span></button>
       </div>
-      <div v-if="view === 'list'" class="noxfoot meta">Chats about a topic's documents, files or code are under <a href="#" @click.prevent="app.goTab('chat')">Topic chats</a>. Venting is kept apart and is not listed here.</div>
       <div v-else-if="view === 'thread'" class="noxmsgs">
         <div class="meta" style="margin:0">{{ picked.title }}{{ picked.id === "current" ? "" : " · " + fmtDate(picked.id) }} (read-only)</div>
         <div v-for="(m, i) in pickedMsgs" :key="i" class="noxrow" :class="m.role">
@@ -271,7 +320,7 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
           <span v-if="m.role === 'assistant'" class="noxav sm"><NoxIcon :size="22" /></span>
           <TaskProposals v-if="m.proposals" :items="m.proposals" style="margin:0;flex:1" @done="n => { m.proposals = null; m.content = n ? 'Added ' + n + ' task' + (n === 1 ? '' : 's') + ' to the tracker.' : 'OK, I left the tracker alone.'; m.local = true; }" />
           <ActionBatch v-else-if="m.batch" chat-answer :plan="m.batch" :skipped="m.skipped" :offers="m.offers" style="margin:0;flex:1" />
-          <div v-else class="msg" :class="[m.role, { pending: m.pending, err: m.error }]"><span v-if="m.voice && m.role === 'user'" title="Said out loud">🎙 </span>{{ m.content }}</div>
+          <div v-else class="msg" :class="[m.role, { pending: m.pending, err: m.error }]"><span v-if="m.cloud && m.role === 'assistant' && !m.pending" title="Answered by Claude (cloud)">☁ </span><span v-if="m.voice && m.role === 'user'" title="Said out loud">🎙 </span>{{ m.content }}</div>
           <button v-if="m.role === 'assistant' && !m.pending && !m.error && !m.proposals && !m.batch && m.content" class="mini remb" title="Teach Nox from this reply" aria-label="Remember this" @click="openRemember(lastUser(i), m.content)">Remember</button>
         </div>
       </div>
@@ -279,18 +328,27 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
       <div v-if="home && view === 'chat'" class="noxchips"><button v-for="c in CHIPS" :key="c" :disabled="busy" @click="useChip(c)">{{ c }}</button></div>
       <div v-if="view === 'chat'" class="noxbox">
         <div v-if="plusOpen" class="menu">
-          <button @click="plusOpen = false; ui.meeting = true">Meeting: record or upload…</button>
-          <button @click="plusOpen = false; ui.google = true">Google Drive and Calendar…</button>
-          <div class="hint">Documents, files, photos, code and /commands work in a topic chat:</div>
-          <button @click="plusOpen = false; app.goTab('chat')">Open a topic chat…</button>
+          <template v-if="!plusKind">
+            <button @click="plusKind = 'upload'">Upload a file or photo…</button>
+            <button @click="plusKind = 'doc'">Document: write or change one…</button>
+            <button @click="plusKind = 'repo'">Code repository…</button>
+            <button @click="plusKind = 'slash'">Slash commands…</button>
+            <button @click="plusOpen = false; ui.meeting = true">Meeting: record or upload…</button>
+            <button @click="plusOpen = false; ui.google = true">Google Drive and Calendar…</button>
+            <button v-if="micOk" @click="plusOpen = false; stopSpeaking(); talking = true">Talk (hands-free)</button>
+          </template>
+          <template v-else>
+            <div class="hint">Which topic is it for?</div>
+            <button v-for="t in app.topics" :key="t.name" @click="openTopic(t.name)">{{ t.name }}</button>
+            <div v-if="!app.topics.length" class="hint">Create a topic in the Tracker first.</div>
+            <button class="back" @click="plusKind = ''">← Back</button>
+          </template>
         </div>
-        <textarea ref="ta" v-model="text" rows="1" :placeholder="'Message ' + name + '…'" @keydown="onKey" @input="grow" @focus="plusOpen = false"></textarea>
+        <textarea ref="ta" v-model="text" rows="1" :placeholder="app.cloudOn ? 'Message Claude (you see it before it is sent)…' : 'Message ' + name + '…'" @keydown="onKey" @input="grow" @focus="plusOpen = false"></textarea>
         <div class="crow">
-          <button class="plus" title="Add" aria-label="Add" :aria-expanded="plusOpen" @click="plusOpen = !plusOpen">+</button>
-          <select class="msel" aria-label="Model" :value="app.model" @change="app.pickModel($event.target.value)">
-            <option v-for="m in app.models || []" :key="m.id" :value="m.id">{{ m.label }}</option>
-          </select>
-          <button v-if="micOk" class="micbtn" title="Talk (push-to-talk, hold Space)" aria-label="Talk (hands-free)" @click="stopSpeaking(); talking = true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></button>
+          <button class="plus" title="Add" aria-label="Add" :aria-expanded="plusOpen" @click="togglePlus">+</button>
+          <CloudSwitch @say="m => hint = m" />
+          <ModelPicker @say="m => hint = m" />
           <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice on: replies are read aloud' : 'Voice off'" :aria-pressed="app.voiceMode" @click="toggleVoice">{{ app.voiceMode ? "🔊" : "🔈" }}</button>
           <button v-if="micOk" class="micbtn" :class="{ on: micState === 'rec', busy: micState === 'busy' }" :title="micState === 'rec' ? 'Tap to send' : 'Speak'" @click="mic">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
@@ -327,6 +385,7 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
 .noxhead .meta { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .noxmsgs { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
 .noxhint { padding: 6px 14px; font-size: 12px; text-align: center; opacity: .75; }
+.noxscope { flex: none; margin: 0 0 6px; }
 .noxbox { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0; padding: 10px 10px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 2px 12px #0003; }
 .noxbox textarea { width: 100%; box-sizing: border-box; resize: none; height: 44px; max-height: 150px; line-height: 1.3; border: 0; background: transparent; color: var(--ink); padding: 6px 8px; outline: none; }
 .noxbox .go:disabled { opacity: .45; }

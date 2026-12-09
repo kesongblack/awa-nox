@@ -8,6 +8,8 @@ import { useApp } from "../stores/app";
 import { useChat } from "../stores/chat";
 import { useUi } from "../stores/ui";
 import IconSend from "./IconSend.vue";
+import CloudSwitch from "./CloudSwitch.vue";
+import ModelPicker from "./ModelPicker.vue";
 
 const app = useApp();
 const chat = useChat();
@@ -68,16 +70,7 @@ onBeforeUnmount(() => {
 
 let hintTimer;
 function say(t) { hint.value = t; clearTimeout(hintTimer); hintTimer = setTimeout(() => { hint.value = ""; }, 4000); }
-// The Cloud switch (off = Local, on = Cloud). It stays off by itself; with it on, every send shows a preview you must approve.
 const cloudOn = computed(() => app.cloudOn);
-async function cloudClick() {
-  if (app.cloudOn) { app.cloudOn = false; return; }
-  const st = await app.checkClaude();
-  if (!st.installed) { say("Claude Code isn't installed in Ubuntu, so the cloud route isn't available."); return; }
-  if (!st.logged_in) { say("Claude isn't signed in in Ubuntu. Run `claude auth login` in an Ubuntu terminal first."); return; }
-  app.cloudOn = true;
-  say("Cloud is on. Before anything is sent you'll see exactly what would leave, and approve it.");
-}
 
 // A gentle suggestion, never an automatic switch: if the message reads like a request to write a document, offer to make it one.
 const DOC_NOUNS = "memo|report|letter|email|e-mail|note|notes|document|doc|summary|minutes|proposal|plan|policy|procedure|sop|checklist|outline|agenda|handover|brief|template|guide|announcement";
@@ -245,6 +238,15 @@ function send() {
   go(t, undefined, () => ta.value && ta.value.focus());
 }
 // Phones and tablets: Enter inserts a newline and the Send button sends. Desktop: Enter sends, Shift+Enter inserts a newline.
+// Something picked in Nox's + menu: open it now that the topic's message box is here.
+onMounted(() => {
+  const want = ui.chatIntent;
+  if (!want) return;
+  ui.chatIntent = null;
+  if (want === "doc") setDoc(true);
+  else if (want === "repo") ui.openPicker(setRepo, "dir");
+  else { menuView.value = want; menuOpen.value = true; }     // "upload" or "slash"
+});
 const onKey = e => { if (e.key === "Enter" && !e.shiftKey && !touch) { e.preventDefault(); send(); } };
 </script>
 
@@ -318,16 +320,8 @@ const onKey = e => { if (e.key === "Enter" && !e.shiftKey && !touch) { e.prevent
 
     <div class="crow">
       <button class="plus" title="Add" @click="toggleMenu">+</button>
-      <!-- Off = Local (stays on this laptop). On = Cloud: every send is previewed and needs your approval. -->
-      <button class="cloudsw" :class="{ on: cloudOn }" role="switch" :aria-checked="cloudOn"
-              :aria-label="cloudOn ? 'Cloud is on' : 'Local only: cloud is off'" :title="cloudOn ? 'Cloud on' : 'Local only (cloud off)'" @click="cloudClick">
-        <span class="knob">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M19.4 10.04A7.5 7.5 0 0 0 5.1 8.6 5.5 5.5 0 0 0 6 19.5h12.5a4.5 4.5 0 0 0 .9-8.96z"/></svg>
-        </span>
-      </button>
-      <select class="msel" :value="app.model" @change="app.pickModel($event.target.value)">
-        <option v-for="m in app.models || []" :key="m.id" :value="m.id">{{ m.label }}</option>
-      </select>
+      <CloudSwitch @say="say" />
+      <ModelPicker @say="say" />
       <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice mode on: replies are read aloud' : 'Voice mode off'" :aria-pressed="app.voiceMode" @click="toggleVoiceMode">{{ app.voiceMode ? "🔊" : "🔈" }}</button>
       <button v-if="micOk" class="micbtn" :class="{ on: micState === 'rec', busy: micState === 'busy' }" :title="micState === 'rec' ? 'Tap to stop' : 'Speak (tap, talk, tap again)'" @click="micClick">
         <svg v-if="micState !== 'rec'" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>

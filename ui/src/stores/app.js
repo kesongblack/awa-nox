@@ -74,7 +74,7 @@ export const useApp = defineStore("app", () => {
 
   const lit = computed(() => (tab.value === "editor" || tab.value === "drawio") ? (editor.value && editor.value.back) || "chat" : tab.value === "docs" ? docBack.value || "chat"
     : tab.value === "settings" ? (settingsBack.value === "docs" ? "chat" : settingsBack.value) : tab.value);
-  const title = computed(() => ({ home: "Nox", today: "Today", tracker: "Tracker", docs: "Document", chat: layout.value === "nox" ? "Topic chats" : "Chat", files: "Files", editor: "Editor", drawio: "Drawing", settings: "Settings", search: "Search", venting: "Venting" })[tab.value]);
+  const title = computed(() => ({ home: "Nox", today: "Today", tracker: "Tracker", docs: "Document", chat: layout.value === "nox" ? "Nox" : "Chat", files: "Files", editor: "Editor", drawio: "Drawing", settings: "Settings", search: "Search", venting: "Venting" })[tab.value]);
 
   function setTab(t) { tab.value = t; }
   function goTab(t) { docOpen.value = null; docMode.value = null; tab.value = t; }
@@ -118,6 +118,22 @@ export const useApp = defineStore("app", () => {
     }
     if (!model.value || !models.value.some(x => x.id === model.value)) model.value = (models.value[0] || {}).id || "";
   }
+  // The Cloud switch and the Claude models in the model list share these.
+  async function turnCloud(on) {
+    if (!on) { cloudOn.value = false; return ""; }
+    const st = await checkClaude();
+    if (!st.installed) return "Claude Code isn't installed in Ubuntu, so the cloud route isn't available.";
+    if (!st.logged_in) return "Claude isn't signed in in Ubuntu. Run `claude auth login` in an Ubuntu terminal first.";
+    cloudOn.value = true;
+    return "Cloud is on. Before anything is sent you'll see exactly what would leave, and approve it.";
+  }
+  async function pickClaude(id) {
+    const msg = await turnCloud(true);
+    if (cloudOn.value) {
+      try { await api("/api/settings/set", { claude_model: id }); await loadSettings(); } catch (e) { return e.message; }
+    }
+    return msg;
+  }
   function pickModel(id) { model.value = id; localStorage.setItem("awa.model", id); }
 
   async function loadSettings() { settings.value = await api("/api/settings"); return settings.value; }
@@ -139,7 +155,7 @@ export const useApp = defineStore("app", () => {
     try { setTopics((await api("/api/topic/label", { name, label })).topics); } catch (e) { notify(e.message); }
   }
 
-  return { topics, archivedTopics, trash, setTopics, status, priority, kind, tab, chatTopic, fStatus, fPri, fKind, hideDone, open, settings, models, cloud, model, layout, setLayout, docOpen, docMode, docBack, settingsBack, settingsPage, cloudOn, claudeStatus, checkClaude, setTopicLabel, voice, voiceMode, loadVoice, setVoiceMode, locked, pinSet, checkAuth, idleMinutes, idleChoices, hasPasskey, passkeyReady, searchQ,
+  return { topics, archivedTopics, trash, setTopics, status, priority, kind, tab, chatTopic, fStatus, fPri, fKind, hideDone, open, settings, models, cloud, model, layout, setLayout, docOpen, docMode, docBack, settingsBack, settingsPage, cloudOn, turnCloud, pickClaude, claudeStatus, checkClaude, setTopicLabel, voice, voiceMode, loadVoice, setVoiceMode, locked, pinSet, checkAuth, idleMinutes, idleChoices, hasPasskey, passkeyReady, searchQ,
     navBack, editor, openEditor, leaveEditor, editOnOpen, lit, title, load, runTopics, setTab, goTab, openSettings, leaveSettings, openDocFromTask, openDocFromChat, openFile, leaveDoc,
     ensureModels, pickModel, loadSettings };
 });

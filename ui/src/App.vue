@@ -133,7 +133,6 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
       <button role="menuitem" @click="go('home')">Nox</button>
       <button role="menuitem" @click="go('tracker')">Tracker</button>
       <button role="menuitem" @click="goHistory">History</button>
-      <button role="menuitem" @click="go('chat')">Topic chats</button>
       <button role="menuitem" @click="go('files')">Files</button>
       <button role="menuitem" @click="go('venting')">Venting 🔒</button>
       <hr />
@@ -143,7 +142,7 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
     </div>
   </template>
 
-  <main v-if="!app.locked" :class="{ chatpage: app.tab === 'chat' && !wsx.all }">
+  <main v-if="!app.locked" :class="{ chatpage: app.tab === 'chat' && !wsx.all, noxchat: app.tab === 'chat' && !wsx.all && app.layout === 'nox' }">
     <AllView v-if="wsx.all && ['home', 'today', 'tracker', 'chat', 'files', 'docs'].includes(app.tab)" />
     <QuickNox v-else-if="app.tab === 'home'" home />
     <SearchView v-else-if="app.tab === 'search'" />

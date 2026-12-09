@@ -11,6 +11,7 @@ export const useUi = defineStore("ui", () => {
   const jobEdit = ref(null);     // { job } while the scheduled-job form is open (job: null = a new one)
   const meeting = ref(false);    // meeting recording / upload dialog
   const claude = ref(null);      // { repo } approval dialog for sending a repository question to Claude Code
+  const chatIntent = ref(null);    // picked in Nox's + menu: what the topic's message box should open with (upload | doc | repo | slash)
   const noxHistory = ref(false);  // Nox-first menu "History": the Nox screen opens on its list of saved conversations
   const cloudPreview = ref(null); // { pv, resolve }: the cloud gate's preview-and-approve dialog
 
@@ -26,5 +27,5 @@ export const useUi = defineStore("ui", () => {
   function openHistory(topic) { history.value = { topic }; }
   function openGitHub(onPick) { github.value = { onPick }; }
 
-  return { noxHistory, save, picker, history, github, google, openGitHub, jobEdit, meeting, claude, cloudPreview, askCloud, answerCloud, askSave, answerSave, openPicker, openHistory };
+  return { chatIntent, noxHistory, save, picker, history, github, google, openGitHub, jobEdit, meeting, claude, cloudPreview, askCloud, answerCloud, askSave, answerSave, openPicker, openHistory };
 });

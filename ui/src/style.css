@@ -247,3 +247,9 @@ select option{background:var(--card);color:var(--ink)}
 .ventinput textarea{flex:1}
 
 .remb{align-self:flex-end;opacity:.7;font-size:12px}
+
+/* Nox-first: a topic's conversation is part of the Nox screen (no bottom tabs, so its message box sits at the very bottom) */
+body:has(main.noxchat){padding-bottom:0}
+main.noxchat.chatpage{min-height:calc(100dvh - 80px)}
+main.noxchat .chatin{bottom:calc(8px + env(safe-area-inset-bottom))}
+.scope{width:100%}

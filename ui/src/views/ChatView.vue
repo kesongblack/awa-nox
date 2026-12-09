@@ -6,6 +6,7 @@ import { useChat } from "../stores/chat";
 import { useUi } from "../stores/ui";
 import Composer from "../components/Composer.vue";
 import DocCard from "../components/DocCard.vue";
+import TopicScope from "../components/TopicScope.vue";
 
 const app = useApp();
 const chat = useChat();
@@ -69,7 +70,8 @@ function tag(i) {
   <div v-if="!app.topics.length" class="empty">Create a topic in the Tracker first.</div>
   <template v-else>
     <div class="chathead">
-      <select v-model="app.chatTopic" style="width:100%">
+      <TopicScope v-if="app.layout === 'nox'" />
+      <select v-else v-model="app.chatTopic" style="width:100%">
         <option v-for="t in app.topics" :key="t.name" :value="t.name">{{ t.name }} ({{ t.label }})</option>
       </select>
       <div class="ctl">

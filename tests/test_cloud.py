@@ -173,6 +173,22 @@ check("editor door: it cannot read topics, chats or documents", not re.search(r"
 # the client-side approval can't be skipped either: a send without approval is refused at the HTTP layer
 check("http layer: /api/cloud/send demands approval and a hash", 'body.get("approved") is not True or not body.get("hash")' in claude_routes)
 
+# ================= Claude in Nox's own chat: only the typed words and earlier Claude turns may leave =================
+server.quick_log(server.QUICK_DIR(), "user", "LOCAL-QUICK-SECRET said to the model on the laptop")
+n_before, kept = len(calls()), len(server.quick_history(100))
+a = {"type": "nox", "text": "first words for claude"}
+p = server.cloud_preview(a)
+check("nox cloud preview: allowed, shows the typed words", not p["blocked"] and "first words for claude" in p["text"])
+check("nox cloud preview: no local chat, tracker or documents in it", all(x not in p["text"] for x in ("LOCAL-QUICK-SECRET", "LOCAL-TASK-CONFIDENTIAL", "open task alpha", "PRIVATE DOC TEXT")))
+check("nox cloud preview: sends and saves nothing", len(calls()) == n_before and len(server.quick_history(100)) == kept)
+check("nox cloud send: a changed text is refused", raises(lambda: server.cloud_send({"type": "nox", "text": "other words"}, p["hash"]), cloud.CloudBlocked))
+check("nox cloud send: answers", server.cloud_send(a, p["hash"]) == "CLOUD-STUB-REPLY" and "LOCAL-QUICK-SECRET" not in calls()[-1]["stdin"])
+h = server.quick_history(2)
+check("nox cloud: both turns kept in Nox's chat, marked as cloud", [m.get("cloud") for m in h] == [True, True])
+p2 = server.cloud_preview({"type": "nox", "text": "second"})
+check("nox cloud: the follow-up includes the earlier Claude turns, still nothing local", "first words for claude" in p2["text"] and "LOCAL-QUICK-SECRET" not in p2["text"])
+check("nox: there is no unapproved local route to it", raises(lambda: server.run_action({"type": "nox", "text": "x"}), ValueError))
+
 shutil.rmtree(work, ignore_errors=True)
 print("\n%d passed, %d failed" % (ok, fail))
 sys.exit(1 if fail else 0)

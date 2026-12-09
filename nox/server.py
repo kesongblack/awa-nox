@@ -428,7 +428,7 @@ def ask_hermes(topic, text, model=None, conv=None, llm=None):
     return reply
 
 
-# ---- Quick chat: the floating button. No topic needed; local model only (never the cloud); its own history file. ----
+# ---- Quick chat: Nox's own chat. No topic needed; the local model (Claude only through the cloud gate, see ask_quick_cloud); its own history file. ----
 QUICK_DIR = lambda: WS().quick_dir()
 def TALK_DIR():
     """Voice conversations (the Talk screen) use the SAME history as the typed quick chat (setting shared_history, on by default), so one conversation
@@ -445,7 +445,7 @@ def quick_history(n=40, d=None):
     for l in p.read_text(encoding="utf-8").splitlines():
         try:
             m = json.loads(l)
-            out.append(dict({"role": m["role"], "content": m["content"], "ts": m.get("ts", "")}, **({"card": True} if m.get("card") else {}), **({"voice": True} if m.get("voice") else {})))
+            out.append(dict({"role": m["role"], "content": m["content"], "ts": m.get("ts", "")}, **({"card": True} if m.get("card") else {}), **({"voice": True} if m.get("voice") else {}), **({"cloud": True} if m.get("cloud") else {})))
         except (ValueError, KeyError):
             pass
     return out[-n:]
@@ -950,7 +950,7 @@ def _read_jsonl(p):
     for l in p.read_text(encoding="utf-8").splitlines():
         try:
             m = json.loads(l)
-            out.append(dict({"role": m["role"], "content": m["content"], "ts": m.get("ts", "")}, **({"voice": True} if m.get("voice") else {})))
+            out.append(dict({"role": m["role"], "content": m["content"], "ts": m.get("ts", "")}, **({"voice": True} if m.get("voice") else {}), **({"cloud": True} if m.get("cloud") else {})))
         except (ValueError, KeyError):
             pass
     return out
@@ -1080,9 +1080,37 @@ def ask_doc(topic, conv, name, question, model, llm=None):
     return ask_text(topic, conv, d["name"], d["body"], question, model, "📄", llm, attach={"kind": "doc", "name": d["name"]})
 
 
+# ---- Claude in Nox's chat (only through the cloud gate: previewed and approved every time) ----
+CLOUD_NOX = ("You are Nox, a concise, practical work assistant. In this mode you cannot see the user's task tracker, files or the chats kept on their "
+             "laptop, and you cannot change anything. If asked to, say they can switch back to a model on the laptop.")
+
+
+def ask_quick_cloud(text, llm):
+    """What leaves the laptop is only what the user typed, plus earlier messages of this chat that already went to Claude. Never the tracker,
+    files, or anything said to the local model."""
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("The message is empty.")
+    prior = [m for m in quick_history(20) if m.get("cloud")]
+    if prior:
+        cloud.note("earlier messages", "already sent to Claude in this chat", cloud.CLOUD_ALLOWED)
+    msgs = [{"role": "system", "content": CLOUD_NOX}] + [{"role": m["role"], "content": m["content"]} for m in prior] + [{"role": "user", "content": text}]
+    reply = llm(msgs)                      # a preview stops here, before anything is saved
+    d = QUICK_DIR()
+    d.mkdir(parents=True, exist_ok=True)
+    with (d / "chat.jsonl").open("a", encoding="utf-8") as f:
+        for role, content in (("user", text), ("assistant", reply)):
+            f.write(json.dumps({"role": role, "content": content, "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "cloud": True}, ensure_ascii=False) + "\n")
+    return reply
+
+
 def run_action(a, llm=None):
     """Runs one model-backed action. llm=None: the local route. llm=function: the cloud route, supplied only by the gate."""
     t, topic, model = a.get("type"), a.get("topic"), a.get("model")
+    if t == "nox":
+        if not llm:
+            raise ValueError("That is the cloud route only.")
+        return ask_quick_cloud(a.get("text"), llm)
     if t == "chat":
         return ask_hermes(topic, a["text"], model, a.get("conv"), llm)
     if t == "ask_doc":
