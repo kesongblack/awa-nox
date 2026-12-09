@@ -380,3 +380,58 @@ def migrate_workspace(root, ws_id, data_dir, expect=None, now=None):
             if p.exists():
                 p.rename(p.with_name(p.name + ".aborted-" + re.sub(r"\W", "", stamp)))
         return {"state": "aborted", "counts": {}, "message": "Teach Nox migration stopped; the old rules keep working: %s" % e}
+
+
+def stores(root, ws_id):
+    """(this workspace's store, the shared store), or None while this workspace has not been moved into Teach Nox yet (the old files then rule)."""
+    ws = Store(*ws_paths(root, ws_id), ws_id)
+    if not ws.exists():
+        return None
+    return ws, Store(*shared_paths(root), "*")
+
+
+def rules_view(store):
+    """The workspace's instructions in the OLD noxrules shape, so the existing rule code and page keep working on the new store."""
+    out = []
+    for e in store.entries():
+        if e["kind"] != "instruction":
+            continue
+        out.append({"id": e["id"], "text": e["text"], "scope": e["scope"].get("topic", ""), "where": e.get("where", ""), "on": e.get("enabled", True),
+                    "source": "you" if e.get("source") in ("user", "remember", "migrated") else e.get("source", "you"), "quote": e.get("quote", ""), "created": e.get("created", "")})
+    return out
+
+
+def apply_rules(store, rules):
+    """Make the store's instructions equal this old-shape list (adds, edits and removals go through the store, so each is logged)."""
+    cur = {r["id"]: r for r in rules_view(store)}
+    new = {r["id"]: r for r in rules}
+    for rid in cur:
+        if rid not in new:
+            store.remove(rid)
+    for rid, r in new.items():
+        ch = {"text": r["text"], "enabled": r.get("on") is not False, "where": r.get("where", ""), "scope": {"workspace": store.workspace, **({"topic": r["scope"]} if r.get("scope") else {})}}
+        if rid not in cur:
+            store.add(dict(ch, kind="instruction", id=rid, quote=r.get("quote", "")), source="suggested" if r.get("source") == "accepted" else "user", keep_id=True)
+        elif (cur[rid]["text"], cur[rid]["scope"], cur[rid]["where"], cur[rid]["on"]) != (r["text"], r.get("scope", ""), r.get("where", ""), r.get("on") is not False):
+            store.update(rid, ch)
+
+
+def phrases_view(store, routes):
+    d = {r: {"add": [], "block": []} for r in routes}
+    for e in store.entries():
+        if e["kind"] in ("route_phrase", "block_phrase") and e.get("route") in d and not e["scope"].get("topic") and e.get("enabled", True):
+            d[e["route"]]["add" if e["kind"] == "route_phrase" else "block"].append(e["phrase"])
+    return d
+
+
+def apply_phrases(store, data):
+    want = {(r, k, p) for r, d in data.items() for k in ("add", "block") for p in d.get(k, [])}
+    have = {}
+    for e in store.entries():
+        if e["kind"] in ("route_phrase", "block_phrase") and not e["scope"].get("topic"):
+            have[(e["route"], "add" if e["kind"] == "route_phrase" else "block", e["phrase"])] = e
+    for key, e in have.items():
+        if key not in want and e.get("enabled", True):
+            store.remove(e["id"])
+    for (r, k, p) in sorted(want - set(have), key=str):
+        store.add({"kind": "route_phrase" if k == "add" else "block_phrase", "route": r, "phrase": p, "scope": {"workspace": store.workspace}})

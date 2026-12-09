@@ -41,6 +41,7 @@ import persona  # noqa: E402  (the assistant's personality, local chat only)
 import jobs  # noqa: E402  (scheduled jobs: reports written on a schedule by the local model)
 import speakers  # noqa: E402  (Stage 5: who said what, local)
 import live  # noqa: E402  (Stage 5: live transcription while a meeting is being recorded)
+import teach  # noqa: E402  (Teach Nox: rules, routing phrases and shortcut names in one store)
 import venting  # noqa: E402  (the venting chat: local model only, its own folder, shared by every workspace)
 import wsstore  # noqa: E402  (the list of workspaces)
 import workspace  # noqa: E402  (the one place that knows where a workspace keeps its data)
@@ -1519,6 +1520,66 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
         ".webmanifest": "application/manifest+json", ".png": "image/png"}
 
 
+def teach_stores():
+    t = teach.stores(DATA, workspace.current_id())
+    if t is None:
+        raise teach.TeachError("This workspace has not been moved into Teach Nox yet.")
+    return t
+
+
+def teach_overview():
+    ws, sh = teach_stores()
+    muted = {e.get("target") for e in ws.entries() if e["kind"] == "mute" and e.get("enabled", True)}
+    return {"workspace": workspace.current_id(), "entries": ws.entries(), "everywhere": [dict(e, muted=e["id"] in muted) for e in sh.entries()],
+            "topics": [t["name"] for t in load_topics()], "defaults": {r: v["label"] for r, v in routing.ROUTES.items()}}
+
+
+def teach_change(action, b):
+    """Everywhere-layer rules and per-workspace mutes. (Rules and phrases of the workspace itself go through the old endpoints, which now write the same store.)"""
+    ws, sh = teach_stores()
+    if action == "everywhere-add":
+        bad = noxrules.locked_problem(str(b.get("text", "")))
+        if bad:
+            raise teach.TeachError(bad)
+        sh.add({"kind": "instruction", "text": b.get("text"), "scope": {"workspace": "*"}, "where": b.get("where", "")})
+    elif action == "everywhere-update":
+        ch = {k: b[k] for k in ("text", "enabled", "where") if k in b}
+        if "text" in ch:
+            bad = noxrules.locked_problem(str(ch["text"]))
+            if bad:
+                raise teach.TeachError(bad)
+        sh.update(str(b.get("id", "")), ch)
+    elif action == "everywhere-remove":
+        sh.remove(str(b.get("id", "")))
+    elif action == "mute":        # this workspace switches a universal rule off (or on again) for itself
+        target = str(b.get("id", ""))
+        if not any(e["id"] == target for e in sh.entries()):
+            raise teach.TeachError("That rule no longer exists.")
+        cur = next((e for e in ws.entries() if e["kind"] == "mute" and e.get("target") == target), None)
+        if b.get("muted", True):
+            if cur is None:
+                ws.add({"kind": "mute", "target": target, "scope": {"workspace": ws.workspace}})
+            elif not cur.get("enabled", True):
+                ws.update(cur["id"], {"enabled": True})
+        elif cur is not None:
+            ws.update(cur["id"], {"enabled": False})
+    else:
+        raise teach.TeachError("Unknown action.")
+
+
+def teach_test(b):
+    """The Test box: no model is called. Which route would fire (and which phrase), which instructions would go into the prompt and how much of the
+    budget they use, which are left out and why, and which shortcut name was resolved."""
+    ws, sh = teach_stores()
+    text, topic = str(b.get("text", ""))[:2000], str(b.get("topic", ""))[:120]
+    where = b.get("where") if b.get("where") in ("nox", "talk", "topics") else None
+    picked, skipped = teach.select(sh.entries(), ws.entries(), text, topic, where)
+    return {"routes": routing.explain(text), "alias": teach.resolve_alias(ws.entries(), text),
+            "included": [{"id": e["id"], "layer": l, "text": e["text"], "chars": len(e["text"])} for l, e in picked],
+            "left_out": [{"id": e["id"], "text": e["text"], "why": why} for e, why in skipped],
+            "used": sum(len(e["text"]) + 30 for _, e in picked), "budget": teach.PROMPT_CHARS, "limit": teach.PROMPT_CAP}
+
+
 def workspaces_overview():
     """What the app needs to draw the switcher: the workspaces in use, and (until it has been seen) what the migration moved."""
     import wsmigrate
@@ -1967,6 +2028,11 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"sections": nox_instructions()})
         if path == "/api/nox/routing":   # the user's own routing words (what sends a message to which route)
             return self.send_json({"routes": [{"id": k, **v} for k, v in routing.ROUTES.items()], "phrases": routing.load()})
+        if path == "/api/teach":          # Teach Nox: the workspace's entries and the Everywhere layer
+            try:
+                return self.send_json(teach_overview())
+            except teach.TeachError as e:
+                return self.send_json({"error": str(e)}, 400)
         if path == "/api/nox/rules":     # the user's standing rules for Nox
             return self.send_json({"rules": noxrules.load(sys.modules[__name__])})
         if path == "/api/nox/review":     # the weekly review: schedule, last run, and the suggestions waiting for the user
@@ -2213,6 +2279,14 @@ class H(BaseHTTPRequestHandler):
                 try:
                     return self.send_json(noxactions.cascade(sys.modules[__name__], b.get("offer", "")))
                 except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+            if path.startswith("/api/teach/"):
+                try:
+                    if path == "/api/teach/test":
+                        return self.send_json(teach_test(b))
+                    teach_change(path.rsplit("/", 1)[1], b)
+                    return self.send_json(teach_overview())
+                except teach.TeachError as e:
                     return self.send_json({"error": str(e)}, 400)
             if path == "/api/nox/routing/save":     # replace the user's routing phrases (cleaned: length, duplicates, unknown routes)
                 return self.send_json({"phrases": routing.save(b.get("phrases"))})
@@ -2773,6 +2847,9 @@ if __name__ == "__main__":
         import wsmigrate
         _m = wsmigrate.migrate(DATA, load_topics)
         print("workspaces:", _m["state"], "-", _m["message"], flush=True)
+        if _m["state"] in ("done", "already"):      # Teach Nox: the workspace's rules and phrases move into teach.json (originals stay)
+            _t = teach.migrate_workspace(DATA, workspace.DEFAULT_ID, DATA, expect=_m["counts"] if _m["state"] == "done" else None)
+            print("teach:", _t["state"], "-", _t["message"], flush=True)
     except Exception as e:
         print("workspace migration skipped:", e, flush=True)
     jobs.start(sys.modules[__name__])

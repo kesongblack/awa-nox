@@ -8,9 +8,8 @@ import { speak } from "../lib/tts";
 import { addPasskey, passkeySupported } from "../lib/passkey";
 import { getTheme, setTheme } from "../lib/theme";
 import { getBarge, setBarge, getTimings, setTimings } from "../lib/talkprefs";
-import NoxRules from "../components/NoxRules.vue";
+import TeachNox from "../components/TeachNox.vue";
 import WorkspaceSettings from "../components/WorkspaceSettings.vue";
-import RoutingWords from "../components/RoutingWords.vue";
 import { remember } from "../lib/viewcache";
 
 const theme = ref(getTheme());
@@ -157,7 +156,7 @@ const PAGES = [
   { id: "workspaces", icon: "🗂", title: "Workspaces", blurb: "Current job, side projects, personal: names, default label, archive" },
   { id: "appearance", icon: "🎨", title: "Appearance", blurb: "Layout, light or dark" },
   { id: "nox", icon: "🦉", title: "Nox", blurb: "Personality and attitude, how she handles tasks, actions log" },
-  { id: "rules", icon: "📋", title: "Nox's rules", blurb: "Your rules list, routing words, weekly review, what Nox is told" },
+  { id: "rules", icon: "📋", title: "Teach Nox", blurb: "Rules (everywhere, workspace, topic), routing words, test box" },
   { id: "voice", icon: "🎙", title: "Voice and meetings", blurb: "Talk, speech recognition, read-aloud voice, recordings" },
   { id: "security", icon: "🔒", title: "Security", blurb: "PIN, passkeys, auto-lock" },
   { id: "files", icon: "📁", title: "Files and documents", blurb: "Folders, uploads, saving changes, Word" },
@@ -346,8 +345,7 @@ const status = computed(() => ({
 
     <!-- Nox's rules (its own page) -->
     <template v-else-if="page.id === 'rules'">
-      <NoxRules />
-      <RoutingWords />
+      <TeachNox />
     </template>
 
     <!-- Voice and meetings -->

@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import workspace
+import teach
 
 FILE_NAME = "nox-rules.json"
 MAX_RULES = 100            # stored
@@ -32,7 +33,18 @@ def _path(srv):
     return workspace.ctx_for(srv).rules_file()
 
 
+def _teach(srv):
+    """(workspace store, shared store) once this workspace lives in Teach Nox, else None (the old file is used)."""
+    try:
+        return teach.stores(srv.DATA, workspace.ctx_for(srv).id)
+    except (AttributeError, KeyError):
+        return None
+
+
 def load(srv):
+    t = _teach(srv)
+    if t:
+        return teach.rules_view(t[0])
     try:
         v = json.loads(_path(srv).read_text(encoding="utf-8"))
         return [r for r in v if isinstance(r, dict) and r.get("text")] if isinstance(v, list) else []
@@ -41,6 +53,10 @@ def load(srv):
 
 
 def _save(srv, rules):
+    t = _teach(srv)
+    if t:
+        teach.apply_rules(t[0], rules)
+        return
     p = _path(srv)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
@@ -186,6 +202,10 @@ def relevant(srv, text="", topic="", where=None):
     """The rules that fit this message: every 'everywhere' rule, plus a topic's rules when the topic is the current one or the message names it.
     `where` = the place the message came from ("nox", "talk", "topics"); a rule set for another place is left out. None = any place (proposals).
     If that is more than fits, the ones sharing the most words with the message come first."""
+    t = _teach(srv)
+    if t:       # Teach Nox: Everywhere, then this workspace, then the topic (same selection rules, see teach.select)
+        picked, _ = teach.select(t[1].entries(), t[0].entries(), text, topic, where)
+        return [{"id": e["id"], "text": e["text"], "scope": e["scope"].get("topic", ""), "where": e.get("where", ""), "layer": layer} for layer, e in picked]
     rules = load(srv)
     if not rules:
         return []
@@ -215,6 +235,12 @@ def relevant(srv, text="", topic="", where=None):
 
 def prompt_block(srv, text="", topic="", where=None):
     """The text added to Nox's instructions ('' when there are no rules)."""
+    t = _teach(srv)
+    if t:
+        try:
+            return teach.prompt_block(t[1].entries(), t[0].entries(), text, topic, where)
+        except Exception:
+            return ""
     try:
         rs = relevant(srv, text, topic, where)
     except Exception:

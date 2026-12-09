@@ -17,6 +17,7 @@ from pathlib import Path
 
 import files
 import workspace
+import teach
 
 ROUTES = {
     "task": {"label": "Add a task", "help": "Messages that ask Nox to put a new task in the Tracker."},
@@ -57,7 +58,17 @@ def clean(data):
     return out
 
 
+def _teach():
+    try:
+        return teach.stores(workspace.workspace_root(), workspace.current_id())
+    except (KeyError, OSError):
+        return None
+
+
 def load():
+    t = _teach()
+    if t:
+        return clean(teach.phrases_view(t[0], ROUTES))
     try:
         return clean(json.loads(path().read_text(encoding="utf-8")))
     except (OSError, ValueError):
@@ -66,6 +77,10 @@ def load():
 
 def save(data):
     d = clean(data)
+    t = _teach()
+    if t:
+        teach.apply_phrases(t[0], d)
+        return d
     p = path()
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
