@@ -12,18 +12,9 @@ const newTopic = ref("");
 const editing = ref(null);            // { topic, task }
 
 const kindBy = reactive({});          // the type filter chosen inside each topic (dev / meeting / doc / compliance); it narrows the global one
-const groupOpen = reactive({});       // which groups are collapsed ("topic|group" -> false)
 const kindOf = tp => kindBy[tp.name] || app.fKind;
 const visible = tp => tp.tasks.filter(t => !t.archived && !(app.hideDone && t.status === "done") && (!app.fStatus || t.status === app.fStatus) && (!app.fPri || t.priority === app.fPri) && (!kindOf(tp) || t.kind === kindOf(tp)));
 const countKind = (tp, k) => tp.tasks.filter(t => !t.archived && (!k || t.kind === k)).length;
-// Tasks gathered under their group label (set in Edit). Ungrouped ones come first; groups follow in the order they first appear.
-function groupsOf(tp) {
-  const list = visible(tp), order = [], by = {};
-  for (const t of list) { const g = t.group || ""; if (!(g in by)) { by[g] = []; order.push(g); } by[g].push(t); }
-  order.sort((a, b) => (a === "" ? -1 : b === "" ? 1 : 0));
-  return order.map(g => ({ name: g, tasks: by[g] }));
-}
-const siblings = (tp, t) => visible(tp).filter(x => (x.group || "") === (t.group || ""));
 const archivedTasks = tp => tp.tasks.filter(t => t.archived);
 const openCount = tp => tp.tasks.filter(t => t.status !== "done" && !t.archived).length;
 
@@ -55,18 +46,15 @@ const mb = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Mat
 // Manual order: the ↑ ↓ buttons (phones) and dragging by the grip (mouse). The order is the order in the list, kept in TASKS.md.
 const placeBefore = (tp, id, before) => app.runTopics(() => api("/api/task/move", { topic: tp.name, id, before }));
 function moveBy(tp, t, dir) {
-  const list = siblings(tp, t), i = list.findIndex(x => x.id === t.id);
+  const list = visible(tp), i = list.findIndex(x => x.id === t.id);
   if (dir < 0 && i > 0) placeBefore(tp, t.id, list[i - 1].id);
   else if (dir > 0 && i >= 0 && i < list.length - 1) placeBefore(tp, t.id, (list[i + 2] || {}).id || "");
 }
 async function dropOn(tp, target, draggedId, pos) {
-  const list = siblings(tp, target), to = list.findIndex(x => x.id === target.id);
+  const list = visible(tp), to = list.findIndex(x => x.id === target.id);
   const dragged = tp.tasks.find(x => x.id === draggedId);
   if (to < 0 || !dragged || dragged.id === target.id) return;
   const before = pos === "below" ? ((list[to + 1] || {}).id || "") : target.id;     // the line shown while dragging is where it lands
-  if ((dragged.group || "") !== (target.group || "")) {                                // dropped into another group: it joins that group
-    await app.runTopics(() => api("/api/task", { topic: tp.name, task: { ...dragged, group: target.group || "" } }));
-  }
   await placeBefore(tp, draggedId, before);
 }
 
@@ -117,24 +105,16 @@ async function addTopic() {
       <button :class="{ on: !kindBy[tp.name] }" @click="kindBy[tp.name] = ''">All {{ countKind(tp, '') }}</button>
       <button v-for="k in app.kind.filter(Boolean)" :key="k" :class="{ on: kindBy[tp.name] === k }" @click="kindBy[tp.name] = k">{{ k }} {{ countKind(tp, k) }}</button>
     </div>
-    <template v-for="g in groupsOf(tp)" :key="g.name">
-      <details v-if="g.name" class="tgroup" :open="groupOpen[tp.name + '|' + g.name] !== false" @toggle="groupOpen[tp.name + '|' + g.name] = $event.target.open">
-        <summary>{{ g.name }} <span class="n">{{ g.tasks.length }}</span></summary>
-        <TransitionGroup name="rowflip" tag="div">
-          <TaskRow v-for="t in g.tasks" :key="t.id" :tp="tp" :t="t" movable @edit="editing = { topic: tp.name, task: t }" @move="moveBy(tp, t, $event)" @drop="(id, pos) => dropOn(tp, t, id, pos)" />
-        </TransitionGroup>
-      </details>
-      <TransitionGroup v-else name="rowflip" tag="div">
-        <TaskRow v-for="t in g.tasks" :key="t.id" :tp="tp" :t="t" movable @edit="editing = { topic: tp.name, task: t }" @move="moveBy(tp, t, $event)" @drop="(id, pos) => dropOn(tp, t, id, pos)" />
-      </TransitionGroup>
-    </template>
+    <TransitionGroup name="rowflip" tag="div">
+      <TaskRow v-for="t in visible(tp)" :key="t.id" :tp="tp" :t="t" movable @edit="editing = { topic: tp.name, task: t }" @move="moveBy(tp, t, $event)" @drop="(id, pos) => dropOn(tp, t, id, pos)" />
+    </TransitionGroup>
     <div class="add">
       <input v-model="drafts[tp.name]" placeholder="Add a task…" enterkeyhint="done" @keydown.enter="addTask(tp)" @keydown.ctrl.enter.prevent="addTask(tp)" />
       <button class="pri" @click="addTask(tp)">Add</button>
     </div>
     <details v-if="archivedTasks(tp).length" class="sub">
       <summary>🗃 Archived tasks ({{ archivedTasks(tp).length }})</summary>
-      <TaskRow v-for="t in archivedTasks(tp)" :key="t.id" :tp="tp" :t="t" show-group @edit="editing = { topic: tp.name, task: t }" />
+      <TaskRow v-for="t in archivedTasks(tp)" :key="t.id" :tp="tp" :t="t" @edit="editing = { topic: tp.name, task: t }" />
     </details>
     <div class="acts" style="padding:6px 14px 10px">
       <button class="mini" @click="renameTopic(tp)">✎ Rename topic</button>

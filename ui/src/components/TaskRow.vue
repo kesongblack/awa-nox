@@ -8,7 +8,7 @@ import { useChat } from "../stores/chat";
 import { clearDrag, drag } from "../lib/dragstate";
 import RowMenu from "./RowMenu.vue";
 
-const props = defineProps({ tp: Object, t: Object, movable: Boolean, showGroup: Boolean });   // showGroup: the row isn't under its group heading (Today, archived list)
+const props = defineProps({ tp: Object, t: Object, movable: Boolean });
 const emit = defineEmits(["edit", "move", "drop"]);
 
 // Prerequisites: what this task waits on, and what still blocks it.
@@ -75,7 +75,6 @@ const openDoc = () => isPathLike(props.t.doc) ? app.openFile(props.t.doc, "track
     <div class="t">
       <b>{{ t.title }}</b>
       <div class="meta">
-        <span v-if="showGroup && t.group" title="Group">▤ {{ t.group }}</span>
         <span v-if="t.priority" :class="'p-' + t.priority">{{ t.priority }}</span>
         <span v-if="t.status !== 'todo' && t.status !== 'done'">{{ t.status }}</span>
         <span v-if="t.estimate">{{ t.estimate }}</span>

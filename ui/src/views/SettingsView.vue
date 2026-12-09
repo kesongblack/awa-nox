@@ -321,7 +321,7 @@ const status = computed(() => ({
         <label style="display:block;margin-top:12px">
           <b style="font-weight:600">When you ask Nox to change something</b>
           <select style="width:100%;margin-top:4px" :value="app.voice.change_intro || 'describe'" @change="setVoice('nox_change_intro', $event.target.value)">
-            <option value="describe">She says what she'll change, e.g. I'll move “Finalize presentation” to the Features group once you tap Accept.</option>
+            <option value="describe">She says what she'll change, e.g. I'll move “Finalize presentation” to Friday once you tap Accept.</option>
             <option value="short">One short line, e.g. The changes are on the card below. Your call.</option>
           </select>
           <div class="meta">Either way the changes only happen when you tap Accept on the card.</div>

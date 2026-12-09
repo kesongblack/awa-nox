@@ -179,8 +179,6 @@ select option{background:var(--card);color:var(--ink)}
 .task.dropabove{box-shadow:inset 0 3px 0 var(--accent)}
 .task.dropbelow{box-shadow:inset 0 -3px 0 var(--accent)}
 .rowflip-move{transition:transform .28s ease}
-.tgroup>summary{cursor:pointer;padding:8px 14px;font-weight:600;font-size:14px;color:var(--mute);border-top:1px solid var(--line);background:var(--bg)}
-.tgroup>summary .n{font-weight:400}
 .kchips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 14px}
 .kchips button{font:inherit;font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--mute)}
 .kchips button.on{color:var(--accent);border-color:var(--accent)}

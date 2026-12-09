@@ -464,7 +464,7 @@ def quick_overview(today=None, cap=40):
     def when(d):
         return " (OVERDUE)" if d and d < today else " (TODAY)" if d == today else ""
     def line(tp, t):
-        bits = ["- %s / %s%s [%s] due %s%s, %s priority" % (tp, ("%s / " % t["group"]) if t.get("group") else "", t["title"], t["status"],
+        bits = ["- %s / %s%s [%s] due %s%s, %s priority" % (tp, ("%s / " % t["group"]) if noxactions._group(t) else "", t["title"], t["status"],
                                                           t.get("due") or "n/a", when(t.get("due")), t.get("priority") or "no")]
         if t.get("repeat"):
             bits.append("repeats %s" % t["repeat"])
@@ -477,7 +477,7 @@ def quick_overview(today=None, cap=40):
         return "; ".join(bits)
     lines = [line(tp, t) for _, tp, t in rows[:cap]]
     more = len(rows) - cap
-    return "Today is %s. %sOpen tasks (topic / group, when it has one / task; earliest due first):\n%s%s" % (today, calendar_line(today), "\n".join(lines) or "(none)", "\n(+%d more)" % more if more > 0 else "") + recurring_overview(today)
+    return "Today is %s. %sOpen tasks (topic / task; earliest due first):\n%s%s" % (today, calendar_line(today), "\n".join(lines) or "(none)", "\n(+%d more)" % more if more > 0 else "") + recurring_overview(today)
 
 
 def calendar_line(today):
@@ -512,12 +512,12 @@ def recurring_overview(today, cap=15):
     return ("\nRecurring and compliance items:\n" + "\n".join(rows[:cap])) if rows else ""
 
 
-NOX_RULES = ("\nBe concise and practical. In this Tracker a topic holds tasks, and tasks can sit under a group heading; the user often calls a group a \"task\" "
-             "and a task a \"sub-task\", and calls topics by their short names (the letters in brackets). If a task is in the lists above, it exists: never say you "
+NOX_RULES = ("\nBe concise and practical. In this Tracker a topic holds tasks directly: there are no groups or sub-tasks (if the user says \"sub-task\" they "
+             "mean a task). The user calls topics by their short names (the letters in brackets). If a task is in the lists above, it exists: never say you "
              "can't find it; if you are unsure which one is meant, ask which of the listed ones.Changes to the tracker and to files are made through a review card the app shows next to your reply: when the user asks you to add or create a task, or to move, rename, delete, complete, reschedule or reorder "
              "tasks or files, say you will put the changes up for them to review and accept. Never say you can't add or change tasks (you can, through that card), and never say it is already done. "
              "Never write 'Task created', 'Task updated' or anything else that claims a change was made, and never list made-up tasks with new dates. "
-             "When asked what you can do: add tasks; change a task's title, due date, priority, status, notes, type, repeat, estimate, group or prerequisites; mark done; "
+             "When asked what you can do: add tasks; change a task's title, due date, priority, status, notes, type, repeat, estimate or prerequisites; mark done; "
              "archive or bring back tasks; reorder tasks; move a task to another topic; make, rename, archive or trash topics and change a topic's cloud label; "
              "and move, rename, make folders for, or trash files in the Files folder. You cannot delete tasks for good. Every change is shown for the user to accept first. Use the lists above and any passages below to answer questions about tasks, deadlines and reports; if they do not "
              "contain the answer, say you could not find it instead of guessing. Lines in the conversation that start with '(Tracker card)' are the app's record of each card: "
@@ -567,11 +567,12 @@ def named_overview(text, cap=8, recent=()):
         if x["id"] in hits:
             state = ", ".join(s for s in [x.get("status") or "todo", "archived" if x.get("archived") else "", "topic archived" if tp in arch_topics else "",
                                           ("due " + x["due"]) if x.get("due") else ""] if s)
-            rows.append("- “%s”: topic “%s”, %s (%s)" % (x["title"], tp, ("group “%s”" % x["group"]) if x.get("group") else "no group", state))
+            where = (", group “%s”" % x["group"]) if noxactions._group(x) else ""
+            rows.append("- “%s”: topic “%s”%s (%s)" % (x["title"], tp, where, state))
     if not rows or len(rows) > cap:
         return ""
-    return ("\nTasks the message names (looked up in the Tracker; they exist exactly as listed here, even if the user words them differently, calls a group "
-            "a \"task\" or a task a \"sub-task\", or uses a topic's short name such as the letters in brackets; never say you can't find them):\n" + "\n".join(rows))
+    return ("\nTasks the message names (looked up in the Tracker; they exist exactly as listed here, even if the user words them differently, calls "
+            "a task a \"sub-task\", or uses a topic's short name such as the letters in brackets; never say you can't find them):\n" + "\n".join(rows))
 
 
 def nox_system(text, where="nox"):
@@ -691,7 +692,7 @@ def guard_claims(reply, hist=None):
 # named Features" and a home-made "Proposed: 🡺 Move ..." block, and no card came. The fake block is cut, and a promise gets the way to a real card.
 _FAKE_CARD = re.compile(r"(?im)^[ \t]*(?:\**\s*(?:proposed|proposal|card|changes?)\s*\**\s*:|[🡺➜➡→⇒]).*(?:\n.*)*")
 _PROMISE = re.compile(r"\bI(?:'ll|’ll| will| am going to|'m going to)\s+(?:now\s+|go\s+ahead\s+and\s+)?(move|put|change|update|add|rename|archive|set|transfer|reschedule|mark)\b", re.I)
-NO_CARD_YET = "There's no card for that yet: say the change as a request, for example “move (task) to the (name) group”, and the card will come up for you to accept."
+NO_CARD_YET = "There's no card for that yet: say the change as a request, for example “move (task) to the (name) topic”, and the card will come up for you to accept."
 
 
 def no_fake_card(reply):

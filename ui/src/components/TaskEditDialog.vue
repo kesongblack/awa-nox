@@ -1,6 +1,6 @@
 <script setup>
 import { notify, ask } from "../lib/dialogs";
-import { computed, nextTick, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { api } from "../api";
 import { useApp } from "../stores/app";
 
@@ -10,20 +10,6 @@ const app = useApp();
 const dlg = ref(null);
 const f = reactive({});
 const tp = () => app.topics.concat(app.archivedTopics).find(t => t.name === props.topic) || { tasks: [] };
-// Every group used in this topic, archived tasks included (a group whose tasks are all archived still exists and can be picked).
-const groups = computed(() => {
-  const all = [...new Set(tp().tasks.map(t => t.group).filter(Boolean))];
-  if (props.task.group && !all.includes(props.task.group)) all.push(props.task.group);
-  return all.sort((a, b) => a.localeCompare(b));
-});
-const hiddenGroups = computed(() => new Set(groups.value.filter(g => !tp().tasks.some(t => t.group === g && !t.archived))));
-const NEW = "__awa_new_group__";
-const groupPick = ref("");
-const newGroupEl = ref(null);
-function pickGroup() {
-  if (groupPick.value === NEW) { f.group = ""; nextTick(() => newGroupEl.value && newGroupEl.value.focus()); }
-  else f.group = groupPick.value;
-}
 const deps = ref([]);                    // ids of the tasks that must be done first
 
 // Tasks that already wait on this one (directly or through others) can't also be its prerequisites: that would be a loop.
@@ -36,8 +22,7 @@ const loopers = computed(() => {
 const choices = computed(() => tp().tasks.filter(t => t.id !== props.task.id && (!t.archived || deps.value.includes(t.id))));
 
 onMounted(() => {
-  for (const k of ["title", "status", "priority", "due", "estimate", "kind", "repeat", "doc", "notes", "group"]) f[k] = props.task[k] || "";
-  groupPick.value = f.group;
+  for (const k of ["title", "status", "priority", "due", "estimate", "kind", "repeat", "doc", "notes"]) f[k] = props.task[k] || "";
   deps.value = (props.task.depends || "").split(",").filter(Boolean);
   dlg.value.showModal();
 });
@@ -85,16 +70,6 @@ async function del() {
           </label>
         </div>
       </div>
-      <!-- A real list of every group in the topic (archived tasks' groups included). It used to be a typed box with browser suggestions, which only
-           suggested names matching what was already typed, so a task already in one group never offered the others. -->
-      <label>Group
-        <select v-model="groupPick" @change="pickGroup">
-          <option value="">— No group —</option>
-          <option v-for="g in groups" :key="g" :value="g">{{ g }}{{ hiddenGroups.has(g) ? " (only archived tasks)" : "" }}</option>
-          <option :value="NEW">＋ New group…</option>
-        </select>
-      </label>
-      <label v-if="groupPick === NEW">New group name<input ref="newGroupEl" v-model="f.group" placeholder="e.g. Phase 1 (gathers tasks under one heading)" maxlength="40" /></label>
       <label>Doc<input v-model="f.doc" placeholder="file name or path" /></label>
       <label>Notes<textarea v-model="f.notes" rows="2"></textarea></label>
       <div class="flex gap-2 mt-3.5">

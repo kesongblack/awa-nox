@@ -91,11 +91,11 @@ PROMPT = (
     '{{"do":"update_task","task":"task id","title":"new title or \\"\\"","due":"YYYY-MM-DD or \\"\\"","priority":"high|medium|low or \\"\\"","status":"todo|doing|waiting|done or \\"\\"","notes":"..."}}\n'
     '{{"do":"done_task","task":"task id"}}\n'
     '{{"do":"reorder_task","task":"task id","before":"id of the task it should come just before, or \\"\\" to put it last"}}\n'
-    '{{"do":"update_task", ...it may also set: "kind":"dev|meeting|doc|compliance","repeat":"daily|weekly|monthly","estimate":"text","group":"heading","depends":["ids of tasks of the SAME topic that must be done first"]}}  (the word "none" clears a field)\n'
+    '{{"do":"update_task", ...it may also set: "kind":"dev|meeting|doc|compliance","repeat":"daily|weekly|monthly","estimate":"text","depends":["ids of tasks of the SAME topic that must be done first"]}}  (the word "none" clears a field)\n'
     '{{"do":"copy_task","task":"task id"}}   (a fresh copy: same details, status todo, new id)\n'
     '{{"do":"archive_cascade","task":"task id"}}   (archive a task AND everything unfinished that waits for it: only when the user says "and everything that depends on it" or similar)\n'
     '{{"do":"archive_task","task":"task id"}}   {{"do":"unarchive_task","task":"task id"}}   (archived tasks are hidden but kept)\n'
-    '{{"do":"move_task","task":"task id","topic":"another topic"}}   (only to another TOPIC; "move X to the Y group" is update_task with "group":"Y")\n'
+    '{{"do":"move_task","task":"task id","topic":"another topic"}}   (only to another TOPIC)\n'
     '{{"do":"make_topic","name":"..."}}   {{"do":"rename_topic","topic":"...","name":"new name"}}   {{"do":"archive_topic","topic":"..."}}   {{"do":"unarchive_topic","topic":"..."}}\n'
     '{{"do":"trash_topic","topic":"..."}}   (goes to the topic trash and can be restored)   {{"do":"set_topic_label","topic":"...","label":"local-only|cloud-allowed"}}\n'
     "Rules: do only what the user asked, at most {cap} items. Only change a field the user mentioned (leave the others as \\\"\\\"). "
@@ -167,6 +167,15 @@ def _names(srv):
     return [t["name"] for t in tps] + sorted({x.get("group") for t in tps for x in t["tasks"] if x.get("group")})
 
 
+# Groups (headings inside a topic) were removed on 10 Dec 2026: tasks sit directly under their topic. Old group values stay in TASKS.md, unused,
+# so this switch brings them back.
+GROUPS = False
+
+
+def _group(t):
+    return (t.get("group") if GROUPS else "") or ""
+
+
 def _task_lines(srv, cap=60):
     rows = []
     for tp in _active_topics(srv):
@@ -174,7 +183,7 @@ def _task_lines(srv, cap=60):
             if t.get("archived"):
                 continue
             late = t.get("due") and t["due"][:10] < dt.date.today().isoformat() and t.get("status") != "done"
-            rows.append("- id %s | %s | %s | %s | %s | due %s%s | priority %s" % (t["id"], tp["name"], t.get("group") or "-", t["title"], t["status"], t.get("due") or "none",
+            rows.append("- id %s | %s | %s | %s | %s | due %s%s | priority %s" % (t["id"], tp["name"], _group(t) or "-", t["title"], t["status"], t.get("due") or "none",
                                                                             " (OVERDUE)" if late else "", t.get("priority") or "none"))
     return "\n".join(rows[:cap]) or "(no tasks)", len(rows) - cap
 
@@ -183,7 +192,7 @@ REVIVE = re.compile(r"\b(archiv\w*|reviv\w*|restor\w*|bring\w*\s+(\w+\s+){0,3}ba
 
 
 def _archived_lines(srv, cap=60):
-    rows = ["- id %s | %s | %s | %s | %s" % (t["id"], tp["name"], t.get("group") or "-", t["title"], t["status"])
+    rows = ["- id %s | %s | %s | %s | %s" % (t["id"], tp["name"], _group(t) or "-", t["title"], t["status"])
             for tp in _active_topics(srv) for t in tp["tasks"] if t.get("archived") and t.get("status") != "done"]
     return "\n".join(rows[:cap]) or "(none)"
 
@@ -496,6 +505,8 @@ def _build_task(srv, it, kind, scratch, names, virt):
         mode, v = _clearable(it, "group")
         if mode == "clear":
             want["group"] = ""
+        elif mode and not GROUPS:
+            raise Problem("groups were removed: tasks sit directly under their topic")
         elif mode:
             want["group"] = _one_line(v, 40).replace("|", " ")
         if "depends" in it and it["depends"] is not None:

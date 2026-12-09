@@ -63,7 +63,7 @@ const last = j => (j.runs || [])[0];
     <div style="padding:10px 14px 2px;font-weight:600;display:flex;gap:6px;align-items:baseline" :class="{ 'due-over': g.key === 'over' }">{{ g.title }} <span class="meta" style="font-weight:400">({{ g.items.length }})</span></div>
     <template v-for="x in g.items" :key="x.tp.name + x.t.id">
       <div class="meta" style="padding:4px 14px 0">{{ x.tp.name }}</div>
-      <TaskRow :tp="x.tp" :t="x.t" show-group @edit="editing = { topic: x.tp.name, task: x.t }" />
+      <TaskRow :tp="x.tp" :t="x.t" @edit="editing = { topic: x.tp.name, task: x.t }" />
     </template>
   </div>
 

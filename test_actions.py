@@ -8,6 +8,7 @@ sys.path.insert(0, HERE)
 work = Path(tempfile.mkdtemp(prefix="awa-actionstest-", dir=str(Path.home())))
 os.environ["AWA_DATA"] = str(work / "data")
 import server, noxactions, dropbox, files   # noqa: E402
+noxactions.GROUPS = True      # groups are switched off in the app; the older checks below keep the switched-on behaviour working
 
 dropbox._root_override = work / "drop"
 files.set_upload_dir(str(work / "uploads"), False) if hasattr(files, "set_upload_dir") else None
@@ -545,6 +546,14 @@ noxactions.PLANS[rt["plan"]["id"]]["src"] = "quick"
 noxactions.decline(server, rt["plan"]["id"], "nope")
 hh = server.quick_history(3)
 check("typed answer kept, then the card record", hh[-2]["role"] == "user" and hh[-2]["content"] == "nope" and hh[-1]["content"].startswith("(Tracker card) Declined") and hh[-1].get("card"))
+
+# ---- 10 Dec: groups removed: Nox neither sets them nor shows them ----
+noxactions.GROUPS = False
+live = next(x for tp in server.load_topics() for x in tp["tasks"] if not x.get("archived") and x.get("status") != "done")
+reply["v"] = json.dumps([{"do": "update_task", "task": live["id"], "group": "Elsewhere"}])
+off = noxactions.propose(server, "move %s to the Elsewhere group" % live["title"], [], None)
+check("groups off: no card sets a group, and it says why", off["plan"] is None and "groups were removed" in " ".join(off["skipped"]) + off.get("said", ""))
+check("groups off: the task list Nox sees has no group names", "Features" not in noxactions._task_lines(server)[0].replace("Finalize presentation feature", ""))
 
 httpd.shutdown()
 shutil.rmtree(work, ignore_errors=True)
