@@ -101,7 +101,8 @@ check("a missing document is refused", raises(lambda: minutes.run(server, "Work"
 
 # ---- over HTTP, as a background job
 from http.server import ThreadingHTTPServer
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def post(path, body):

@@ -1888,19 +1888,9 @@ class H(BaseHTTPRequestHandler):
             return
         if path == "/api/google/status":
             return self.send_json(gworkspace.status())
-        if path == "/api/venting/history":      # (device-wide: never looks at the workspace)
-            return self.send_json({"messages": venting.history(DATA), "local_only": True})
-        if path == "/api/retention":            # preview only: what the clean-up would move to the trash
-            return self.send_json(retention.preview(DATA))
-        if path == "/api/all":                  # the All view (device-wide, read-only)
-            return self.send_json(all_overview())
-        if path == "/api/workspaces":          # the workspaces in use (device-wide: it works even when the app's remembered workspace is gone)
-            return self.send_json(workspaces_overview())
         if path == "/api/topics":
             with LOCK:
                 return self.send_json({"topics": load_topics(), "status": STATUS, "priority": PRIORITY, "kind": KIND})
-        if path == "/api/quick/history":
-            return self.send_json({"messages": quick_history()})
         if path == "/api/quick/context":     # how big the chat prompts are (estimated tokens) and the note kept for older turns
             return self.send_json({"quick": chatcontext.usage_report(QUICK_DIR()), "talk": chatcontext.usage_report(TALK_DIR()),
                                    "note": chatcontext.load_summary(QUICK_DIR())["text"], "talk_note": chatcontext.load_summary(TALK_DIR())["text"]})
@@ -1945,26 +1935,6 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Not found."}, 404)
         if path == "/api/quick/pending":     # a Nox reply still being written (so a refreshed page can show "waiting" again)
             return self.send_json({"jobs": [k for k, v in list(JOBS.items()) if v.get("key") == "quick|chat" and v["status"] == "running"]})
-        if path == "/api/talk/history":
-            return self.send_json({"messages": quick_history(40, TALK_DIR())})
-        if path == "/api/talk/threads":      # saved voice conversations
-            if TALK_DIR() == QUICK_DIR():     # one shared history: the typed list already holds the voice conversations
-                return self.send_json({"threads": [], "shared": True})
-            return self.send_json({"threads": quick_threads(TALK_DIR()), "shared": False})
-        if path == "/api/talk/thread":
-            from urllib.parse import urlparse, parse_qs
-            try:
-                return self.send_json({"messages": quick_thread((parse_qs(urlparse(self.path).query).get("id") or [""])[0], TALK_DIR())})
-            except ValueError as e:
-                return self.send_json({"error": str(e)}, 404)
-        if path == "/api/quick/threads":
-            return self.send_json({"threads": quick_threads()})
-        if path == "/api/quick/thread":
-            from urllib.parse import urlparse, parse_qs
-            try:
-                return self.send_json({"messages": quick_thread((parse_qs(urlparse(self.path).query).get("id") or [""])[0])})
-            except ValueError as e:
-                return self.send_json({"error": str(e)}, 404)
         if path == "/api/chat/pending":      # replies still being written for this chat (so a refreshed page can show "waiting" again)
             from urllib.parse import urlparse, parse_qs
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
@@ -2303,18 +2273,6 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"error": "locked"}, 401)      # a recording pass covers only its own recording
             if path == "/api/settings/upload_dir":
                 return self.send_json(files.set_upload_dir(b.get("path", ""), bool(b.get("move", True))))
-            if path == "/api/venting":
-                model = b.get("model") if b.get("model") in {m["id"] for m in MODELS} else MODELS[0]["id"]
-                text = str(b.get("text", ""))
-                return self.send_json({"job": start_job(b["cid"], "venting|chat", lambda: venting.ask(DATA, text, lambda msgs: call_ollama(msgs, model, 0.6), files.load_settings()))})
-            if path == "/api/retention/apply":      # moves (never erases) what the preview listed
-                return self.send_json(retention.apply(DATA))
-            if path.startswith("/api/workspaces/"):
-                try:
-                    workspaces_change(path.rsplit("/", 1)[1], b)
-                except wsstore.WorkspaceError as e:
-                    return self.send_json({"error": str(e)}, 400)
-                return self.send_json(workspaces_overview())
             if path == "/api/chat":
                 return self.send_json({"job": start_job(b["cid"], b["topic"] + "|" + conv_id(b.get("conv")), lambda: ask_hermes(b["topic"], b["text"], b.get("model"), b.get("conv")))})
             if path == "/api/quick":
@@ -2957,7 +2915,8 @@ def main():
     jobs.start(sys.modules[__name__])
     noxreview.start(sys.modules[__name__])
     start_oo_bridge()
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
+    from . import web      # FastAPI: the routes are in nox/web/routes/; what is not moved there yet is still handled by H above
+    srv = web.Server(("127.0.0.1", PORT), H)
     print(f"AWA on http://127.0.0.1:{PORT}  data={DATA}", flush=True)
     srv.serve_forever()
 

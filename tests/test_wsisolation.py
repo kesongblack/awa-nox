@@ -27,7 +27,8 @@ def task(title, due="2020-01-01"):
 server.save_topics([{"name": "Alpha", "label": "cloud-allowed", "features": [], "tasks": [task("ALPHA-TASK-SECRET")]}])
 server.write_doc("Alpha", "Memo", "cloud-allowed", "ALPHA-DOC-SECRET")
 server.append_chat("Alpha", "user", "ALPHA-CHAT-SECRET")
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(method, path, body=None, ws=None):

@@ -80,7 +80,8 @@ noxrules.relevant(me, "zebra please", "", None)
 check("a rule used in a prompt counts", next(x for x in ws.entries() if x["id"] == cr["id"])["match_count"] >= 1)
 
 # ---- API: history, undo, Remember this
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H); port = srv.server_address[1]
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H); port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(path, body=None):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)

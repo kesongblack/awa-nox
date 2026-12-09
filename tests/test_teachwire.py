@@ -48,7 +48,8 @@ check("routing edits are saved and block phrase removal is logged", routing.load
 check("the old files are untouched by all this", json.loads((D / "nox-rules.json").read_text()) and [x["text"] for x in json.loads((D / "nox-rules.json").read_text())] == ["PDMS deadlines are at 8 pm", "Keep answers short"])
 
 # API
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(path, body=None, w="current-job"):

@@ -69,7 +69,8 @@ check("150 documents are searched in well under a second", res["total"] == 150 a
 
 # over HTTP
 from http.server import ThreadingHTTPServer
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def get(path):

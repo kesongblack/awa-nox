@@ -202,7 +202,8 @@ check("a paused job never runs", len(calls) == n0 + 2)
 
 # ---- HTTP
 from http.server import ThreadingHTTPServer
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def call(path, body=None):

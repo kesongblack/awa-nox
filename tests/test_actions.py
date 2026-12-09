@@ -480,7 +480,8 @@ check("in Nox's system text", "Minutes of Meeting" in server.nox_system("list th
 
 # ---- the real endpoints, behind the PIN lock ----
 from http.server import ThreadingHTTPServer
-httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
+from nox import web
+httpd = web.Server(("127.0.0.1", 0), server.H)
 port = httpd.server_address[1]
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 

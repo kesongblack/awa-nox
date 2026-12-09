@@ -185,7 +185,8 @@ noxactions.decline(me, r["plan"]["id"])
 
 # ---- endpoints, behind the PIN lock ----
 from http.server import ThreadingHTTPServer   # noqa: E402
-httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
+from nox import web
+httpd = web.Server(("127.0.0.1", 0), server.H)
 port = httpd.server_address[1]
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 

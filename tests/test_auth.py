@@ -80,7 +80,8 @@ a.remove_pin("246810")
 # ---- the real server
 from http.server import ThreadingHTTPServer
 server.AUTH = auth.Auth(server.DATA)
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 server.save_topics([{"name": "Secret", "label": "local-only", "features": [], "tasks": [server.clean_task({"title": "CONFIDENTIAL-TASK", "status": "todo"})]}])

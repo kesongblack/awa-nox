@@ -30,7 +30,8 @@ class Trap:
         return f
 server.cloud = Trap()
 server.call_ollama = lambda *a, **k: (_ for _ in ()).throw(AssertionError("model called"))
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H); port = srv.server_address[1]
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H); port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(method, path, body=None, ws=None):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)

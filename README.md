@@ -10,6 +10,7 @@ It runs on one laptop (Ubuntu in WSL) and is used from a phone or browser. Nothi
 | `nox/` | The Python backend: `server.py` (HTTP server and routes) plus one module per feature (`noxtasks`, `noxactions`, `files`, `gworkspace`, `stt`, ...). |
 | `ui/` | The Vue 3 app (Vite + Tailwind). `npm run build` writes the built app into `static/`. |
 | `static/` | The built app that the server serves (made by `bash deploy-ui.sh`, not in git). |
+| `nox/web/` | The FastAPI app. Routes are in `nox/web/routes/`; the ones not moved yet are still in `nox/server.py` and reached through `nox/web/bridge.py`. |
 | `tests/` | `test_*.py` (backend) and `test_*.mjs` (app logic). Each is a plain script: `python3 tests/test_nox.py`. |
 | `scripts/` | Helper shell scripts for running the tests and a throwaway test instance. |
 | `docs/` | Setup notes (for example Google Workspace). |

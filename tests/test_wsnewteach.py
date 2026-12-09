@@ -12,7 +12,8 @@ def check(n, c):
     if c: ok += 1
     else: bad += 1; print("FAIL:", n)
 server.save_topics([]); m = wsmigrate.migrate(server.DATA, server.load_topics); teach.migrate_workspace(server.DATA, "current-job", server.DATA, expect=m["counts"])
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H); port = srv.server_address[1]
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H); port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(path, body=None, ws=None):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=30); h = {"Content-Type": "application/json"}

@@ -31,3 +31,6 @@ static-legacy/
 /pdf
 /passkey
 .stt-python-venv
+
+# FastAPI and uvicorn, installed into the project (see requirements.txt)
+weblib/

@@ -162,7 +162,8 @@ a2 = server.ask_file("Work", None, str(D / "scan.pdf"), "What is the invoice num
 check("a scanned PDF's answer carries the OCR caution", "text recognition" in a2)
 check("the chat records the question and the answer", any("It grew" in m["content"] for m in server.load_chat("Work")))
 from http.server import ThreadingHTTPServer
-srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
+from nox import web
+srv = web.Server(("127.0.0.1", 0), server.H)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def get(p):

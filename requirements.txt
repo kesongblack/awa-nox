@@ -1,4 +1,8 @@
-# Nox / AWA needs only the Python standard library to run the server and its tests.
+# The server needs FastAPI and uvicorn, installed into the project folder weblib/:
+#     uv pip install --target weblib fastapi==0.166.0 uvicorn==0.56.0
+fastapi==0.166.0
+uvicorn==0.56.0
+#
 # The extras below are optional features. On the laptop they are installed into their own folders
 # (pdf/lib2, passkey/lib, diar/lib) or the speech-to-text environment, not into the main Python.
 #
