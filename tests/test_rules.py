@@ -184,9 +184,8 @@ check("unknown ids are named, and the same note is not repeated", any("zz9999" i
 noxactions.decline(me, r["plan"]["id"])
 
 # ---- endpoints, behind the PIN lock ----
-from http.server import ThreadingHTTPServer   # noqa: E402
 from nox import web
-httpd = web.Server(("127.0.0.1", 0), server.H)
+httpd = web.Server(("127.0.0.1", 0))
 port = httpd.server_address[1]
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 

@@ -1,11 +1,10 @@
 """Things that belong to the whole device, not to one workspace: the workspace list, the All view,
 the venting chat and the clean-up of old files."""
-from fastapi import APIRouter, Depends
-
 from ... import files, retention, server, venting, wsstore
-from ..common import Refused, json_body, unlocked
+from ..common import Body, Refused, device_router, job
 
-router = APIRouter(prefix="/api", dependencies=[Depends(unlocked)])
+router = device_router()
+routers = [router]
 
 
 @router.get("/workspaces")
@@ -13,8 +12,8 @@ def workspaces():
     return server.workspaces_overview()
 
 
-@router.post("/workspaces/{action}")
-def change_workspaces(action: str, body: dict = Depends(json_body)):
+@router.post("/workspaces/{action:path}")
+def change_workspaces(action: str, body: Body):
     try:
         server.workspaces_change(action, body)
     except wsstore.WorkspaceError as e:
@@ -34,7 +33,7 @@ def venting_history():
 
 
 @router.post("/venting")
-def vent(body: dict = Depends(json_body)):
+def vent(body: Body):
     """The venting chat: always the local model, never the cloud."""
     known = {m["id"] for m in server.MODELS}
     model = body.get("model") if body.get("model") in known else server.MODELS[0]["id"]
@@ -43,7 +42,7 @@ def vent(body: dict = Depends(json_body)):
     def answer():
         return venting.ask(server.DATA, text, lambda messages: server.call_ollama(messages, model, 0.6), files.load_settings())
 
-    return {"job": server.start_job(body["cid"], "venting|chat", answer)}
+    return job(body["cid"], "venting|chat", answer)
 
 
 @router.get("/retention")

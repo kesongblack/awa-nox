@@ -5,7 +5,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 work = Path(tempfile.mkdtemp(prefix="awa-nt-"))
 os.environ["AWA_DATA"] = str(work / "data"); os.environ["AWA_BACKUP_DIR"] = str(work / "bk")
 from nox import server, teach, wsmigrate   # noqa: E402
-from http.server import ThreadingHTTPServer   # noqa: E402
 ok = bad = 0
 def check(n, c):
     global ok, bad
@@ -13,7 +12,7 @@ def check(n, c):
     else: bad += 1; print("FAIL:", n)
 server.save_topics([]); m = wsmigrate.migrate(server.DATA, server.load_topics); teach.migrate_workspace(server.DATA, "current-job", server.DATA, expect=m["counts"])
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H); port = srv.server_address[1]
+srv = web.Server(("127.0.0.1", 0)); port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(path, body=None, ws=None):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=30); h = {"Content-Type": "application/json"}

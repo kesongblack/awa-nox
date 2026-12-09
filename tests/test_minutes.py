@@ -100,9 +100,8 @@ check("an unknown kind is refused", raises(lambda: minutes.run(server, "Work", N
 check("a missing document is refused", raises(lambda: minutes.run(server, "Work", "Meeting - Nope", "minutes", "x"), FileNotFoundError))
 
 # ---- over HTTP, as a background job
-from http.server import ThreadingHTTPServer
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def post(path, body):

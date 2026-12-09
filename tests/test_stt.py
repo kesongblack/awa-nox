@@ -188,9 +188,8 @@ speakers.diarize = real_diarize
 speakers.available = lambda: False
 
 # ---- HTTP: chunked upload assembly, ordering, retries (a real server on a spare port)
-from http.server import ThreadingHTTPServer
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def post(path, data, ctype="application/octet-stream"):
@@ -245,7 +244,7 @@ srv.shutdown()
 check("a transcript finds its recording", (server.meeting_audio("Open", name) or {}).get("id") == "m1")
 check("a document with no recording has none", server.meeting_audio("Open", "Compliance log") is None)
 check("transcript paragraphs are about 20 s", "**[0:00]** Hello. World." in md)
-srv2 = web.Server(("127.0.0.1", 0), server.H) if False else None
+srv2 = web.Server(("127.0.0.1", 0)) if False else None
 # ---- live transcription while recording (a stand-in worker that "hears" a script with known times)
 from nox import live
 SCRIPT = [(0.0, 6.0, "Good morning everyone."), (6.5, 14.0, "First item is the budget."), (14.5, 22.0, "Maria will send numbers."), (22.5, 29.0, "Second item is hiring.")]

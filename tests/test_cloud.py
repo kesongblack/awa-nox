@@ -142,7 +142,8 @@ check("local route: new local replies are not marked as cloud",
       and any(m["content"] == "LOCAL-FAKE-REPLY" and m.get("via") is None for m in server.load_chat("Local", "general")))
 
 # ================= one door (static check) =================
-src = {p.name: p.read_text(encoding="utf-8") for p in Path(HERE, "nox").glob("*.py") if not p.name.startswith("test_")}
+src = {p.relative_to(Path(HERE, "nox")).as_posix(): p.read_text(encoding="utf-8") for p in Path(HERE, "nox").rglob("*.py")}
+google_routes, claude_routes = src["web/routes/google.py"], src["web/routes/claude.py"]
 users_complete = sorted(n for n, t in src.items() if "claude_code.complete(" in t)
 check("one door: only cloud.py calls the cloud model function", users_complete == ["cloud.py"])
 users_cli = sorted(n for n, t in src.items() if re.search(r"\bsubprocess\.run\(\s*\[?\s*(binary\(\)|b\b)|\bcmd = \[binary\(\)", t))
@@ -162,15 +163,15 @@ gw = src["gworkspace.py"]
 check("google door: only Google hosts are contacted", set(re.findall(r"https://([a-z0-9.\-]+)/", gw)) <= {"accounts.google.com", "oauth2.googleapis.com", "www.googleapis.com", "docs.googleapis.com", "sheets.googleapis.com", "gmail.googleapis.com", "docs.google.com"})
 check("google door: it cannot read topics, chats or documents", not re.search(r"^\s*(import|from)\s+(server|topiccontext|cloud|persona|jobs|search|minutes)", gw, re.M)
       and "load_topics" not in gw and "load_chat" not in gw and "read_doc" not in gw)
-check("google door: the server's upload route checks the topic and document labels before sending", src["server.py"].count("gworkspace.upload_doc(") == 1
-      and re.search(r"if reasons:\s+return self\.send_json\(\{\"error\": \"Blocked", src["server.py"]))
-check("google door: proposals use the local model only (never the cloud route)", "make_cloud_llm" not in gw and "claude_code" not in gw and "call_ollama(msgs, mdl)" in src["server.py"])
+check("google door: the server's upload route checks the topic and document labels before sending", [n for n, t in src.items() if "gworkspace.upload_doc(" in t] == ["web/routes/google.py"] and google_routes.count("gworkspace.upload_doc(") == 1
+      and re.search(r"if reasons:\s+raise Refused\(400, \"Blocked", google_routes))
+check("google door: proposals use the local model only (never the cloud route)", "make_cloud_llm" not in gw and "claude_code" not in gw and "call_ollama(msgs, mdl)" in google_routes and "make_cloud_llm" not in google_routes)
 # oo.py (the local document editor) talks only to this laptop: the editor container on 127.0.0.1 and its own bridge
 oo_src = src["oo.py"]
 check("editor door: only this laptop is ever contacted", not re.findall(r"https?://(?!127\.0\.0\.1|localhost|%s)[a-z0-9.-]+", oo_src.replace("host_for_container or CONTAINER_HOST", "")))
 check("editor door: it cannot read topics, chats or documents", not re.search(r"^\s*(import|from)\s+(server|topiccontext|cloud|persona|jobs|search|minutes)", oo_src, re.M) and "load_topics" not in oo_src and "load_chat" not in oo_src)
 # the client-side approval can't be skipped either: a send without approval is refused at the HTTP layer
-check("http layer: /api/cloud/send demands approval and a hash", 'b.get("approved") is not True or not b.get("hash")' in src["server.py"])
+check("http layer: /api/cloud/send demands approval and a hash", 'body.get("approved") is not True or not body.get("hash")' in claude_routes)
 
 shutil.rmtree(work, ignore_errors=True)
 print("\n%d passed, %d failed" % (ok, fail))

@@ -8,7 +8,6 @@ work = Path(tempfile.mkdtemp(prefix="awa-wsiso-"))
 os.environ["AWA_DATA"] = str(work / "data")
 os.environ["AWA_BACKUP_DIR"] = str(work / "bk")
 from nox import server, workspace, wsstore, wsmigrate   # noqa: E402
-from http.server import ThreadingHTTPServer      # noqa: E402
 
 ok = bad = 0
 def check(name, cond):
@@ -28,7 +27,7 @@ server.save_topics([{"name": "Alpha", "label": "cloud-allowed", "features": [], 
 server.write_doc("Alpha", "Memo", "cloud-allowed", "ALPHA-DOC-SECRET")
 server.append_chat("Alpha", "user", "ALPHA-CHAT-SECRET")
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(method, path, body=None, ws=None):

@@ -7,7 +7,6 @@ work = Path(tempfile.mkdtemp(prefix="awa-wsdef-"))
 os.environ["AWA_DATA"] = str(work / "data")
 os.environ["AWA_BACKUP_DIR"] = str(work / "bk")
 from nox import server, workspace, wsstore, wsmigrate   # noqa: E402
-from http.server import ThreadingHTTPServer      # noqa: E402
 
 ok = bad = 0
 def check(name, cond):
@@ -19,7 +18,7 @@ D = server.DATA
 seen = []
 server.call_ollama = lambda msgs, model=None, temp=0.2: (seen.append(msgs), "reply")[1]
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(path, body=None, ws=None):

@@ -7,8 +7,8 @@ Two kinds of path:
   * workspace paths (tasks, topics, quick chat, rules, routing words, review, jobs, trash...) come from workspace_ctx().
   * device paths (settings, PIN, tokens, caches, drop folder, backup status, cloud log) stay on the data root: workspace_root().
 """
-import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 DEFAULT_ID = "current-job"
@@ -74,7 +74,9 @@ class WorkspaceRequired(RuntimeError):
     """Data of a workspace was asked for, but the request did not say which one and there is more than one."""
 
 
-_tls = threading.local()      # the workspace of the request being handled by this thread (or of a background loop pass)
+# The workspace of the request being handled (or of a background loop pass): (has one been chosen?, which).
+# A ContextVar follows a request into the thread that serves it; a new thread of our own starts empty (see carry).
+_current = ContextVar("nox_workspace", default=(False, None))
 _cache = {}
 
 
@@ -127,47 +129,45 @@ def resolve(requested, root=None):
 
 
 def bind(ws_id):
-    """Make this thread work in a workspace (None = it did not say, and there are several: data of a workspace is then refused)."""
-    _tls.ws = ws_id
-    _tls.bound = True
+    """Work in a workspace from here on (None = the request did not say, and there are several: workspace data is then refused)."""
+    _current.set((True, ws_id))
 
 
 def unbind():
-    _tls.bound = False
-    _tls.ws = None
+    _current.set((False, None))
 
 
 @contextmanager
 def using(ws_id):
     """For background loops: do one pass inside a workspace."""
-    before = (getattr(_tls, "bound", False), getattr(_tls, "ws", None))
-    bind(ws_id)
+    before = _current.set((True, ws_id))
     try:
         yield
     finally:
-        _tls.bound, _tls.ws = before
+        _current.reset(before)
 
 
 def carry(fn):
     """Wrap a function that will run in another thread so it works in the SAME workspace as the code that is starting it now."""
-    state = (getattr(_tls, "bound", False), getattr(_tls, "ws", None))
+    state = _current.get()
     if state[0] and state[1] is None:
         raise WorkspaceRequired("Say which workspace (send X-Workspace).")      # refuse at the start, in the request, not later in the background
 
     def run(*a, **k):
-        _tls.bound, _tls.ws = state
+        _current.set(state)
         try:
             return fn(*a, **k)
         finally:
-            _tls.bound, _tls.ws = False, None
+            unbind()
     return run
 
 
 def current_id():
-    if getattr(_tls, "bound", False):
-        if _tls.ws is None:
+    bound, ws_id = _current.get()
+    if bound:
+        if ws_id is None:
             raise WorkspaceRequired("Say which workspace (send X-Workspace).")
-        return _tls.ws
+        return ws_id
     return DEFAULT_ID
 
 

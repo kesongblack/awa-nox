@@ -60,9 +60,8 @@ check("explain: nothing matches", not ex["task"]["final"] and not ex["action"]["
 
 # ---- the server's routes ----
 import http.client, threading
-from http.server import ThreadingHTTPServer
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def call(method, path, body=None):
     c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=10)

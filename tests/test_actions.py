@@ -479,9 +479,8 @@ check("finished tasks when asked", "(done)" in server.hidden_overview("which tas
 check("in Nox's system text", "Minutes of Meeting" in server.nox_system("list the archived tasks"))
 
 # ---- the real endpoints, behind the PIN lock ----
-from http.server import ThreadingHTTPServer
 from nox import web
-httpd = web.Server(("127.0.0.1", 0), server.H)
+httpd = web.Server(("127.0.0.1", 0))
 port = httpd.server_address[1]
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
 

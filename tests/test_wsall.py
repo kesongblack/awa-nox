@@ -7,7 +7,6 @@ work = Path(tempfile.mkdtemp(prefix="awa-all-"))
 os.environ["AWA_DATA"] = str(work / "data")
 os.environ["AWA_BACKUP_DIR"] = str(work / "bk")
 from nox import server, workspace, wsmigrate, wsstore, venting   # noqa: E402
-from http.server import ThreadingHTTPServer      # noqa: E402
 ok = bad = 0
 def check(name, cond):
     global ok, bad
@@ -31,7 +30,7 @@ class Trap:
 server.cloud = Trap()
 server.call_ollama = lambda *a, **k: (_ for _ in ()).throw(AssertionError("model called"))
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H); port = srv.server_address[1]
+srv = web.Server(("127.0.0.1", 0)); port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(method, path, body=None, ws=None):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)

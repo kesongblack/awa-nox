@@ -97,7 +97,7 @@ check("the talk code never uses the cloud", "cloud" not in body.lower().replace(
 # --- over HTTP: streamed lines
 server.call_ollama_stream = fake_stream
 from nox import web
-httpd = web.Server(("127.0.0.1", 0), server.H)
+httpd = web.Server(("127.0.0.1", 0))
 if True:
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     port = httpd.server_address[1]

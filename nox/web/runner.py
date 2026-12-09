@@ -1,4 +1,4 @@
-"""Runs the FastAPI app with uvicorn. Used like the old server object: Server(address, handler), serve_forever(), shutdown()."""
+"""Runs a FastAPI app with uvicorn: Server(address), serve_forever(), shutdown()."""
 import socket
 import threading
 
@@ -8,7 +8,8 @@ from .app import create_app
 
 
 class Server:
-    def __init__(self, address, handler_class):
+    def __init__(self, address, app=None):
+        """app: which FastAPI app to run; Nox itself when not given."""
         # The socket is opened here, so the port is known (and taken) before serve_forever is called.
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -17,8 +18,8 @@ class Server:
         self.server_address = self.socket.getsockname()
         self.server_port = self.server_address[1]
         self._uvicorn = uvicorn.Server(uvicorn.Config(
-            create_app(handler_class),
-            http="h11", h11_max_incomplete_event_size=65536,   # long search addresses are allowed, as before
+            app or create_app(),
+            http="h11", h11_max_incomplete_event_size=65536,   # long search addresses are allowed
             loop="asyncio", ws="none", lifespan="off",
             log_level="warning", access_log=False, server_header=False,
             proxy_headers=False,

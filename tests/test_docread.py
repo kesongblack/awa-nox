@@ -161,9 +161,8 @@ check("the answer ends with what was read", a.startswith("It grew by twelve perc
 a2 = server.ask_file("Work", None, str(D / "scan.pdf"), "What is the invoice number?", "qwen3-4b-instruct")
 check("a scanned PDF's answer carries the OCR caution", "text recognition" in a2)
 check("the chat records the question and the answer", any("It grew" in m["content"] for m in server.load_chat("Work")))
-from http.server import ThreadingHTTPServer
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def get(p):

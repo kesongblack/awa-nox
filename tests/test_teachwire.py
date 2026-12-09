@@ -7,7 +7,6 @@ work = Path(tempfile.mkdtemp(prefix="awa-tw-"))
 os.environ["AWA_DATA"] = str(work / "data")
 os.environ["AWA_BACKUP_DIR"] = str(work / "bk")
 from nox import server, workspace, wsstore, wsmigrate, teach, noxrules, routing, noxactions, noxtasks   # noqa: E402
-from http.server import ThreadingHTTPServer      # noqa: E402
 ok = bad = 0
 def check(name, cond):
     global ok, bad
@@ -49,7 +48,7 @@ check("the old files are untouched by all this", json.loads((D / "nox-rules.json
 
 # API
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(path, body=None, w="current-job"):

@@ -190,10 +190,9 @@ A.remove_pin("135790")
 check("removing the PIN removes the passkeys too", A.credentials() == [] and not A.has_passkeys())
 
 # ---- through the real server (the browser sends an Origin header)
-from http.server import ThreadingHTTPServer
 server.AUTH = auth.Auth(server.DATA)
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 server.save_topics([{"name": "Secret", "label": "local-only", "features": [], "tasks": [server.clean_task({"title": "CONFIDENTIAL-TASK", "status": "todo"})]}])

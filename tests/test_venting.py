@@ -7,7 +7,6 @@ work = Path(tempfile.mkdtemp(prefix="awa-vent-"))
 os.environ["AWA_DATA"] = str(work / "data")
 os.environ["AWA_BACKUP_DIR"] = str(work / "bk")
 from nox import server, workspace, wsstore, wsmigrate, venting, noxrules, noxreview, search   # noqa: E402
-from http.server import ThreadingHTTPServer      # noqa: E402
 
 ok = bad = 0
 def check(name, cond):
@@ -59,7 +58,7 @@ with workspace.using("side-projects"):
 check("venting starts empty", venting.history(D) == [] and (D / "venting").is_dir() and not any((D / "venting").iterdir()))
 
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def req(path, body=None, ws=None):

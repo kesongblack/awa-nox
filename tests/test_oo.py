@@ -1,7 +1,6 @@
 """ONLYOFFICE editor glue: signed tokens, working copies, saves arriving from the editor, and the bridge that is the only thing the container can reach.
 No editor or network is needed: the editor's download is replaced by a stand-in."""
 import json, os, shutil, stat, sys, tempfile, threading, time, urllib.error, urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))  # project root, so `nox` imports
@@ -104,7 +103,8 @@ check("a non-Office download is refused", oo.handle_callback(sid, {"token": oo.j
 check("an empty download is refused", oo.handle_callback(sid, {"token": oo.jwt_sign({"status": 2, "url": "http://d/z"})}, "", download=lambda u: b"")["error"] == 1)
 
 # ---- the bridge: the only thing the container can reach ----
-bridge = ThreadingHTTPServer(("127.0.0.1", 0), server.OOBridge)
+from nox import web
+bridge = web.Server(("127.0.0.1", 0), web.create_editor_bridge())
 port = bridge.server_address[1]
 threading.Thread(target=bridge.serve_forever, daemon=True).start()
 

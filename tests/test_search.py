@@ -68,9 +68,8 @@ t1 = time.time(); res = search.run(server, "needleword", limit=500); dt = time.t
 check("150 documents are searched in well under a second", res["total"] == 150 and dt < 1.5)
 
 # over HTTP
-from http.server import ThreadingHTTPServer
 from nox import web
-srv = web.Server(("127.0.0.1", 0), server.H)
+srv = web.Server(("127.0.0.1", 0))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 def get(path):

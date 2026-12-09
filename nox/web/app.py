@@ -1,15 +1,20 @@
-"""Builds the FastAPI app: the moved routes first, then everything else through the bridge to the old handler."""
+"""Builds the FastAPI app out of the route files."""
 import sys
 import time
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 
-from . import bridge, common
-from .routes import device, history
+from .. import workspace
+from . import common
+from .routes import (auth, chat, claude, documents, editor, files, google, history, meetings, nox, pages, settings, topics, whole_device)
+
+# Order matters only for pages.py: it catches every address nobody else has claimed, so it stays last.
+GROUPS = (auth, whole_device, history, chat, topics, documents, files, editor, meetings, nox, settings, claude, google, pages)
 
 
-class RequestLog:
-    """One line per request with how long it took (a slow screen: is it the laptop or the connection?)."""
+class EveryRequest:
+    """Starts each request outside any workspace, and logs one line with how long it took
+    (a slow screen: is it the laptop or the connection?)."""
 
     def __init__(self, app):
         self.app = app
@@ -17,6 +22,7 @@ class RequestLog:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        workspace.unbind()      # a connection that is reused must not keep the previous request's workspace
         start = time.monotonic()
 
         async def logged(message):
@@ -30,21 +36,13 @@ class RequestLog:
         await self.app(scope, receive, logged)
 
 
-def create_app(handler_class):
+def create_app():
     # No automatic /docs pages: they would list every route to a device that has not signed in.
     app = FastAPI(title="Nox", docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False,
                   default_response_class=common.Reply)
     common.add_error_replies(app)
-
-    app.include_router(history.router)
-    app.include_router(device.router)
-
-    # Must stay last: it catches every address no route above has claimed (including the web app's own files).
-    legacy = bridge.legacy_endpoint(handler_class)
-
-    @app.api_route("/{path:path}", methods=["GET", "POST"], include_in_schema=False)
-    async def not_moved_yet(request: Request):
-        return await legacy(request)
-
-    app.add_middleware(RequestLog)
+    for group in GROUPS:
+        for router in group.routers:
+            app.include_router(router)
+    app.add_middleware(EveryRequest)
     return app
