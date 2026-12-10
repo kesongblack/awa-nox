@@ -10,6 +10,7 @@ import { useUi } from "../stores/ui";
 import NoxIcon from "./NoxIcon.vue";
 import TalkScreen from "./TalkScreen.vue";
 import IconSend from "./IconSend.vue";
+import IconSpeaker from "./IconSpeaker.vue";
 import CloudSwitch from "./CloudSwitch.vue";
 import ModelPicker from "./ModelPicker.vue";
 import TopicScope from "./TopicScope.vue";
@@ -346,10 +347,10 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
         </div>
         <textarea ref="ta" v-model="text" rows="1" :placeholder="app.cloudOn ? 'Message Claude (you see it before it is sent)…' : 'Message ' + name + '…'" @keydown="onKey" @input="grow" @focus="plusOpen = false"></textarea>
         <div class="crow">
-          <button class="plus" title="Add" aria-label="Add" :aria-expanded="plusOpen" @click="togglePlus">+</button>
+          <button class="plus" title="Add" aria-label="Add" :aria-expanded="plusOpen" @click="togglePlus"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           <CloudSwitch @say="m => hint = m" />
           <ModelPicker @say="m => hint = m" />
-          <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice on: replies are read aloud' : 'Voice off'" :aria-pressed="app.voiceMode" @click="toggleVoice">{{ app.voiceMode ? "🔊" : "🔈" }}</button>
+          <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice on: replies are read aloud' : 'Voice off'" :aria-pressed="app.voiceMode" @click="toggleVoice"><IconSpeaker :on="app.voiceMode" /></button>
           <button v-if="micOk" class="micbtn" :class="{ on: micState === 'rec', busy: micState === 'busy' }" :title="micState === 'rec' ? 'Tap to send' : 'Speak'" @click="mic">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
           </button>
@@ -389,5 +390,5 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
 .noxbox { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0; padding: 10px 10px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 2px 12px #0003; }
 .noxbox textarea { width: 100%; box-sizing: border-box; resize: none; height: 44px; max-height: 150px; line-height: 1.3; border: 0; background: transparent; color: var(--ink); padding: 6px 8px; outline: none; }
 .noxbox .go:disabled { opacity: .45; }
-.noxbox .crow { gap: 6px; }
+.noxbox .crow { gap: 8px; }
 </style>

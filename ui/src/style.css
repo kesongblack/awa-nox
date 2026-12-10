@@ -256,3 +256,15 @@ main.noxchat .chatin{bottom:calc(8px + env(safe-area-inset-bottom))}
 
 /* Text size (Settings > Appearance): every font size is in rem, so it follows the size set on the page. Buttons with no size of their own follow too. */
 :where(button){font-size:.8333rem}
+
+/* Message box buttons: one height, one soft fill, no outlines. + , cloud and model on the left; voice, mic and send on the right. */
+.crow>button,.crow .msel{height:40px;border:0;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.crow>button{width:40px;flex:none;padding:0;border-radius:50%;display:grid;place-items:center}
+.crow .msel{flex:0 1 auto;margin-right:auto;field-sizing:content;max-width:11rem;padding:0 8px;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;text-overflow:ellipsis}
+.crow>.cloudsw .knob{position:static;transform:none;width:auto;height:auto;background:none;border:0;color:var(--mute)}
+.crow>.cloudsw .knob svg{width:20px;height:20px}
+.crow>.cloudsw.on{background:var(--accent)}
+.crow>.cloudsw.on .knob{transform:none;background:none;color:#fff}
+.crow>.voicesw.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.crow>.micbtn.on{background:#e5484d;color:#fff}
+.crow>.go{background:var(--accent);color:#fff}

@@ -8,6 +8,7 @@ import { useApp } from "../stores/app";
 import { useChat } from "../stores/chat";
 import { useUi } from "../stores/ui";
 import IconSend from "./IconSend.vue";
+import IconSpeaker from "./IconSpeaker.vue";
 import CloudSwitch from "./CloudSwitch.vue";
 import ModelPicker from "./ModelPicker.vue";
 
@@ -319,10 +320,10 @@ const onKey = e => { if (e.key === "Enter" && !e.shiftKey && !touch) { e.prevent
               @input="grow" @keydown="onKey" @focus="menuOpen = false"></textarea>
 
     <div class="crow">
-      <button class="plus" title="Add" @click="toggleMenu">+</button>
+      <button class="plus" title="Add" aria-label="Add" @click="toggleMenu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       <CloudSwitch @say="say" />
       <ModelPicker @say="say" />
-      <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice mode on: replies are read aloud' : 'Voice mode off'" :aria-pressed="app.voiceMode" @click="toggleVoiceMode">{{ app.voiceMode ? "🔊" : "🔈" }}</button>
+      <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice mode on: replies are read aloud' : 'Voice mode off'" :aria-pressed="app.voiceMode" @click="toggleVoiceMode"><IconSpeaker :on="app.voiceMode" /></button>
       <button v-if="micOk" class="micbtn" :class="{ on: micState === 'rec', busy: micState === 'busy' }" :title="micState === 'rec' ? 'Tap to stop' : 'Speak (tap, talk, tap again)'" @click="micClick">
         <svg v-if="micState !== 'rec'" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
         <span v-else style="font-size:0.6875rem;font-weight:600">{{ mmss(recSecs) }}</span>

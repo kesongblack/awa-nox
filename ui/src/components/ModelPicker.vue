@@ -23,7 +23,7 @@ async function pick(e) {
       <option v-for="m in app.models || []" :key="m.id" :value="m.id">{{ m.label }}</option>
     </optgroup>
     <optgroup v-if="claude.length" label="Claude (cloud)">
-      <option v-for="m in claude" :key="m.id" :value="'claude:' + m.id">☁ {{ m.label }}</option>
+      <option v-for="m in claude" :key="m.id" :value="'claude:' + m.id">{{ m.label }}</option>
     </optgroup>
   </select>
 </template>
