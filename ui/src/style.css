@@ -238,13 +238,17 @@ select option{background:var(--card);color:var(--ink)}
 .wschip .wsdot{margin-right:0}
 .wsmenu{right:auto;left:10px}
 /* venting */
-.ventpage{display:flex;flex-direction:column;height:calc(100dvh - 130px)}
-.ventbadge{font-size:0.8125rem;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:4px 0 8px}
-.ventmsgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
-.ventmsg{max-width:85%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;background:var(--card);border:1px solid var(--line)}
-.ventmsg.user{align-self:flex-end}
-.ventinput{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
-.ventinput textarea{flex:1}
+.ventpage{display:flex;flex-direction:column;height:calc(100dvh - 130px);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ventbadge{align-self:center;font-size:0.75rem;color:var(--mute);margin:0 0 8px}
+.ventmsgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:4px 2px}
+.ventempty{margin:auto;text-align:center;color:var(--mute);line-height:1.7}
+.ventmsg{max-width:85%;padding:2px 4px;white-space:pre-wrap;word-break:break-word;line-height:1.55;flex:none}
+.ventmsg.user{align-self:flex-end;padding:10px 14px;border-radius:18px;background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.ventinput{display:flex;gap:8px;align-items:flex-end;margin-top:8px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:26px}
+.ventinput textarea{flex:1;min-width:0;border:0;background:transparent;resize:none;outline:none;-webkit-user-select:text;user-select:text}
+.ventsend{width:40px;height:40px;flex:none;padding:0;border:0;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
+.ventsend:disabled{opacity:.45}
+body:has(.ventpage){padding-bottom:0}
 
 .remb{align-self:flex-end;opacity:.7;font-size:0.75rem}
 
@@ -270,3 +274,4 @@ main.noxchat .chatin{bottom:calc(8px + env(safe-area-inset-bottom))}
 .crow>.go{background:var(--accent);color:#fff}
 
 .homebtn{background:none;border:0;padding:0;color:inherit;font:inherit}
+body:not(:has(nav)) .ventpage{height:calc(100dvh - 82px)}

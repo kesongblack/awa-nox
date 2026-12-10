@@ -97,7 +97,8 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
       <button v-if="app.layout === 'nox' && app.tab !== 'home'" class="homebtn" aria-label="Back to Nox" @click="app.goTab('home')"><span aria-hidden="true">‹ </span>{{ app.title }}</button>
       <template v-else>{{ app.title }}</template>
     </h1>
-    <button v-if="wsx.current" class="wschip" :title="'Workspace: ' + (wsx.all ? 'All' : wsx.current.name)" :aria-label="'Workspace: ' + (wsx.all ? 'All' : wsx.current.name) + '. Tap to switch.'" :aria-expanded="wsOpen" @click="wsOpen = !wsOpen">
+    <span v-if="app.tab === 'venting'" class="flex-1"></span>
+    <button v-if="wsx.current && app.tab !== 'venting'" class="wschip" :title="'Workspace: ' + (wsx.all ? 'All' : wsx.current.name)" :aria-label="'Workspace: ' + (wsx.all ? 'All' : wsx.current.name) + '. Tap to switch.'" :aria-expanded="wsOpen" @click="wsOpen = !wsOpen">
       <span class="wsdot" :style="{ background: wsx.all ? '#888' : wsx.current.color }"></span>{{ wsx.all ? "All" : wsx.current.name }} <span aria-hidden="true">▾</span>
     </button>
     <button class="hbtn" title="Refresh" aria-label="Refresh the app" @click="reload">

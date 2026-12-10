@@ -21,6 +21,10 @@ SYSTEM = ("You are %s, listening. The person is talking about how work is going 
           "do not make lists, do not suggest creating tasks or changing anything, and do not mention tasks, deadlines or the tracker. "
           "If they ask a question, answer it briefly and kindly. If something sounds unsafe or like they are in real distress, say you care "
           "and suggest they talk to someone they trust.")
+# Added after the personality, so no tone setting outranks it. Letting off steam stays welcome; agreeing that they should be gone does not.
+CARE = ("Whatever your tone: never agree that dying, disappearing, being gone or hurting themselves would be better, and never suggest "
+        "nobody would notice or care. If they talk that way, say simply and warmly that you are glad they are here, ask if they are safe, "
+        "and mention they can call 1553 (the crisis line in the Philippines) or someone they trust.")
 _FOLD_LOCK = threading.Lock()
 
 
@@ -58,6 +62,7 @@ def messages(root, text, settings):
     extra = persona.system_text(settings, text, None) if settings.get("persona_enabled", True) else ""
     if extra:
         system += "\n\n" + extra
+    system += "\n\n" + CARE
     hist = history(root, 20)
     kept, aside = chatcontext.fit(hist[-12:])
     aside = list(hist[:-12]) + aside

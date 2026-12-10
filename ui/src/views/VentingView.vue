@@ -1,6 +1,8 @@
 <script setup>
-import { nextTick, onMounted, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { api, runJob } from "../api";
+import IconSend from "../components/IconSend.vue";
+import { useApp } from "../stores/app";
 
 // Venting: say how work is going. Always the local model, its own history, the same in every workspace. Nothing here becomes a task or a report,
 // and nothing else in the app reads it.
@@ -17,21 +19,26 @@ async function send() {
   catch (e) { err.value = e.message; }
   finally { busy.value = false; scroll(); }
 }
-onMounted(load);
+// Leaving the app (switching away, locking the phone) closes this page, so it isn't what you see, or anyone else sees, when you come back.
+const app = useApp();
+const closeWhenHidden = () => { if (document.hidden) app.goTab(app.layout === "nox" ? "home" : "today"); };
+onMounted(() => { document.addEventListener("visibilitychange", closeWhenHidden); load(); });
+onBeforeUnmount(() => document.removeEventListener("visibilitychange", closeWhenHidden));
 </script>
 
 <template>
-  <div class="ventpage">
-    <div class="ventbadge" role="note">🔒 Local only. This never leaves this device, and nothing else in Nox can read it.</div>
+  <!-- Nothing here can be copied, cut or pasted. (A web app can't stop screenshots.) -->
+  <div class="ventpage" @copy.prevent @cut.prevent @paste.prevent @drop.prevent @contextmenu.prevent>
+    <div class="ventbadge" role="note">🔒 Stays on your laptop</div>
     <div ref="box" class="ventmsgs">
-      <div v-if="!msgs.length" class="meta" style="margin:14px">Say what is on your mind. Nox will just listen.</div>
+      <div v-if="!msgs.length" class="ventempty">Say what is on your mind.<br />Nox will just listen.</div>
       <div v-for="(m, i) in msgs" :key="i" class="ventmsg" :class="m.role">{{ m.content }}</div>
-      <div v-if="busy" class="meta" style="margin:8px 14px">…</div>
+      <div v-if="busy" class="ventmsg assistant">…</div>
     </div>
     <div v-if="err" class="err">{{ err }}</div>
     <div class="ventinput">
-      <textarea v-model="text" rows="2" placeholder="Type here" aria-label="Type here" @keydown.enter.exact.prevent="send"></textarea>
-      <button class="pri" :disabled="busy || !text.trim()" @click="send">Send</button>
+      <textarea v-model="text" rows="2" placeholder="Type here" aria-label="Type here" autocomplete="off" @keydown.enter.exact.prevent="send"></textarea>
+      <button class="ventsend" aria-label="Send" :disabled="busy || !text.trim()" @click="send"><IconSend /></button>
     </div>
   </div>
 </template>
