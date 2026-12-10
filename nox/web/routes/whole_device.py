@@ -1,6 +1,6 @@
 """Things that belong to the whole device, not to one workspace: the workspace list, the All view,
 the venting chat and the clean-up of old files."""
-from ... import files, retention, server, venting, wsstore
+from ... import files, phrases, retention, server, venting, wsstore
 from ..common import Body, Refused, device_router, job
 
 router = device_router()
@@ -25,6 +25,11 @@ def change_workspaces(action: str, body: Body):
 def all_view():
     """Read-only view across every workspace."""
     return server.all_overview()
+
+
+@router.get("/venting/phrases")
+def venting_phrases():
+    return {"phrases": phrases.private_phrases(server.DATA)}
 
 
 @router.get("/venting/history")
