@@ -2,9 +2,18 @@
 // The phrases are in a file on the laptop (private-phrases.txt in the data folder).
 import { api } from "../api";
 
-// Capitals, punctuation, curly or straight apostrophes and a leading "Nox" make no difference.
-const plain = s => String(s || "").toLowerCase().replace(/['’‘]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/^(?:(?:hey|hi|ok|okay) )?nox /, "");
-export const matches = (text, phrases) => { const t = plain(text); return !!t && phrases.some(p => plain(p) === t); };
+// Capitals, punctuation, curly or straight apostrophes and stretched letters ("limitttt") make no difference.
+const plain = s => String(s || "").toLowerCase().replace(/['’‘]/g, "").replace(/(\p{L})\1{2,}/gu, "$1").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// Little words that may surround a phrase ("oh, but I really think ... though"). Anything else means it is an ordinary message.
+const FILLER = new Set("nox hey hi ok okay oh ah ugh hmm huh man but and so just really actually honestly seriously think i feel like now already again today tonight rn though tho lol kinda totally".split(" "));
+export const matches = (text, phrases) => {
+  const words = plain(text).split(" ");
+  return phrases.some(p => {
+    const want = plain(p).replace(/^nox /, "").split(" ");
+    if (!want[0]) return false;
+    return words.some((_, i) => want.every((w, j) => words[i + j] === w) && words.every((w, k) => (k >= i && k < i + want.length) || FILLER.has(w)));
+  });
+};
 
 let known = [];
 export async function opensPrivate(text) {

@@ -3,10 +3,11 @@ The file is made with the defaults the first time; edit it any time. Lines start
 from pathlib import Path
 
 DEFAULTS = ["Nox, I think I'm hitting my limit again.",
-            "I'm hitting my limit again.",
-            "I think I'm hitting my limit."]
+            "I'm hitting my limit.",
+            "I'm at my limit.",
+            "I'm on my limit."]
 HEADER = ("# Typing one of these as a whole message to Nox opens the private chat. One phrase per line.\n"
-          "# Capitals, punctuation and a leading \"Nox\" make no difference. Changes work straight away.\n")
+          "# Capitals, punctuation and small words around it (\"oh\", \"really\", \"though\") make no difference. Changes work straight away.\n")
 
 
 def private_phrases(root):
