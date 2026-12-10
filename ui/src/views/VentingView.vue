@@ -37,7 +37,7 @@ onBeforeUnmount(() => document.removeEventListener("visibilitychange", closeWhen
     </div>
     <div v-if="err" class="err">{{ err }}</div>
     <div class="ventinput">
-      <textarea v-model="text" rows="2" placeholder="Type here" aria-label="Type here" autocomplete="off" @keydown.enter.exact.prevent="send"></textarea>
+      <textarea v-model="text" rows="1" placeholder="Type here" aria-label="Type here" autocomplete="off" @keydown.enter.exact.prevent="send"></textarea>
       <button class="ventsend" aria-label="Send" :disabled="busy || !text.trim()" @click="send"><IconSend /></button>
     </div>
   </div>

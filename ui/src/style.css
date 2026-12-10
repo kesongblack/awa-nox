@@ -244,8 +244,9 @@ select option{background:var(--card);color:var(--ink)}
 .ventempty{margin:auto;text-align:center;color:var(--mute);line-height:1.7}
 .ventmsg{max-width:85%;padding:2px 4px;white-space:pre-wrap;word-break:break-word;line-height:1.55;flex:none}
 .ventmsg.user{align-self:flex-end;padding:10px 14px;border-radius:18px;background:color-mix(in srgb,var(--accent) 14%,transparent)}
-.ventinput{display:flex;gap:8px;align-items:flex-end;margin-top:8px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:26px}
-.ventinput textarea{flex:1;min-width:0;border:0;background:transparent;resize:none;outline:none;-webkit-user-select:text;user-select:text}
+.ventinput{display:flex;gap:8px;align-items:flex-end;margin-top:8px;padding:6px 6px 6px 18px;background:var(--card);border:1px solid var(--line);border-radius:27px}
+.ventinput textarea{flex:1;min-width:0;width:auto;margin:0;padding:8px 0;min-height:40px;max-height:128px;height:40px;field-sizing:content;line-height:24px;box-sizing:border-box;border:0;border-radius:0;background:transparent;box-shadow:none;resize:none;outline:none;-webkit-user-select:text;user-select:text}
+@supports (field-sizing:content){.ventinput textarea{height:auto}}
 .ventsend{width:40px;height:40px;flex:none;padding:0;border:0;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
 .ventsend:disabled{opacity:.45}
 body:has(.ventpage){padding-bottom:0}
