@@ -58,7 +58,7 @@ const onKey = e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(point
 .askp { display: flex; flex-direction: column; min-height: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .askh { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .askm { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-.asksel { padding: 6px 10px; border-top: 1px solid var(--line); font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.asksel { padding: 6px 10px; border-top: 1px solid var(--line); font-size: 0.8125rem; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .askin { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
 .askin textarea { width: 100%; resize: none; }
 </style>

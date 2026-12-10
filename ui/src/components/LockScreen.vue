@@ -51,7 +51,7 @@ async function unlock() {
       <div v-else-if="meet.phase === 'working'" class="recnote">A transcription is running on the laptop.</div>
       <button v-if="hasPasskey" type="button" class="pri w-full" style="margin-bottom:14px;padding:12px" :disabled="pkBusy" @click="usePasskey">🔑 Sign in with passkey</button>
       <div v-if="hasPasskey" class="meta" style="margin-bottom:8px;justify-content:center">or use your PIN</div>
-      <input ref="box" v-model="pin" type="password" autocomplete="current-password" enterkeyhint="go" placeholder="PIN" style="width:100%;text-align:center;font-size:22px;letter-spacing:4px" />
+      <input ref="box" v-model="pin" type="password" autocomplete="current-password" enterkeyhint="go" placeholder="PIN" style="width:100%;text-align:center;font-size:1.375rem;letter-spacing:4px" />
       <div v-if="err" class="err" style="margin-top:10px">{{ err }}</div>
       <button class="pri w-full" style="margin-top:12px;padding:12px" :disabled="busy || !pin">Unlock</button>
     </form>
@@ -59,5 +59,5 @@ async function unlock() {
 </template>
 
 <style scoped>
-.recnote { margin: -4px 0 14px; padding: 8px 10px; border-radius: 10px; text-align: center; font-size: 14px; background: color-mix(in srgb, #e5484d 12%, transparent); }
+.recnote { margin: -4px 0 14px; padding: 8px 10px; border-radius: 10px; text-align: center; font-size: 0.875rem; background: color-mix(in srgb, #e5484d 12%, transparent); }
 </style>

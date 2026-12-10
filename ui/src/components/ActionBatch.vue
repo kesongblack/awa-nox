@@ -95,10 +95,10 @@ defineExpose({ accept, decline, chosen });
 .brow.off { opacity: .45; }
 .bchk { display: flex; gap: 8px; align-items: center; }
 .bchk input { width: 20px; height: 20px; flex: none; margin: 0; }
-.bba { margin: 4px 0 0 28px; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.bba { margin: 4px 0 0 28px; font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
 .bbefore { color: var(--muted, #888); text-decoration: line-through; text-decoration-color: rgba(128,128,128,.5); }
-.barrow { color: var(--muted, #888); font-size: 11px; line-height: 1; margin: 1px 0; }
+.barrow { color: var(--muted, #888); font-size: 0.6875rem; line-height: 1; margin: 1px 0; }
 .bafter { font-weight: 600; }
-.bres { margin: 4px 0 0 28px; font-size: 13px; }
+.bres { margin: 4px 0 0 28px; font-size: 0.8125rem; }
 .bres.bad { color: var(--bad, #c0392b); }
 </style>

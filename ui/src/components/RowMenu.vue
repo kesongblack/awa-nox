@@ -25,7 +25,7 @@ function pick(it) { if (it.disabled) return; open.value = false; it.run(); }
 .rowmenu { position: relative; display: inline-block; }
 .rmlist { position: absolute; right: 0; top: 100%; margin-top: 4px; z-index: 40; min-width: 150px; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .4); padding: 4px; display: flex; flex-direction: column; }
-.rmlist button { text-align: left; background: none; border: 0; color: var(--ink); font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 8px; }
+.rmlist button { text-align: left; background: none; border: 0; color: var(--ink); font: inherit; font-size: 0.9375rem; padding: 10px 12px; border-radius: 8px; }
 .rmlist button:active { background: var(--bg); }
 .rmlist button.del { color: var(--hi); }
 .rmlist button:disabled { opacity: .4; }

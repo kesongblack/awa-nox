@@ -170,7 +170,7 @@ onMounted(async () => {
             <button class="mini" :disabled="!!busy" @click="readIt">{{ busy === "read" ? "Reading…" : "Read it here" }}</button>
             <a v-if="sel.link" class="mini" :href="sel.link" target="_blank" rel="noopener" style="text-decoration:none">Open in Google ↗</a>
           </div>
-          <pre v-if="text" style="white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px">{{ text.text || "(empty)" }}</pre>
+          <pre v-if="text" style="white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow:auto;font:0.8125rem/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px">{{ text.text || "(empty)" }}</pre>
           <div class="flex gap-2" style="margin:8px 0;align-items:center">
             <select v-model="topic" style="flex:1;min-width:0"><option v-for="t in app.topics" :key="t.name" :value="t.name">{{ t.name }}</option></select>
             <button class="mini" :disabled="!!busy" title="Saves a local-only copy in this topic so you can ask Nox about it. Nothing is changed in Google." @click="importIt">Save a copy in this topic</button>
@@ -205,7 +205,7 @@ onMounted(async () => {
         <template v-else>
           <button class="mini" @click="msel = null; mtext = null; done = null">← Back</button>
           <div v-if="busy === 'mread'" class="empty">Reading…</div>
-          <pre v-if="mtext" style="white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px">{{ mtext.text }}</pre>
+          <pre v-if="mtext" style="white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:0.8125rem/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px">{{ mtext.text }}</pre>
           <div class="flex gap-2" style="margin:8px 0;align-items:center">
             <select v-model="topic" style="flex:1;min-width:0"><option v-for="t in app.topics" :key="t.name" :value="t.name">{{ t.name }}</option></select>
             <button class="mini" :disabled="!!busy || !mtext" @click="mailImport">Save a copy in this topic</button>
@@ -223,7 +223,7 @@ onMounted(async () => {
         <template v-if="pv">
           <div v-if="pv.blocked" class="err" style="margin-top:6px"><div v-for="r in pv.reasons" :key="r">{{ r }}</div></div>
           <div v-if="pv.warnings.length" class="err" style="margin-top:6px">This text seems to contain {{ pv.warnings.join(", ") }}. Check it before uploading.</div>
-          <pre style="white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow:auto;font:13px/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px">{{ pv.text || "(empty)" }}</pre>
+          <pre style="white-space:pre-wrap;word-break:break-word;max-height:30vh;overflow:auto;font:0.8125rem/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:6px">{{ pv.text || "(empty)" }}</pre>
           <button class="pri w-full" style="margin-top:6px" :disabled="pv.blocked || !!busy" @click="upload">{{ busy === "up" ? "Uploading…" : "Upload as a new Google Doc (" + pv.chars + " characters)" }}</button>
         </template>
       </template>

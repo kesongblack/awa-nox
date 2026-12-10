@@ -146,7 +146,7 @@ async function del() {
   <div v-if="err" class="err">{{ err }}</div>
   <template v-else-if="d">
     <div class="flex gap-2 items-center mb-2">
-      <b class="flex-1" style="font-size:18px;word-break:break-word">{{ d.name }}</b>
+      <b class="flex-1" style="font-size:1.125rem;word-break:break-word">{{ d.name }}</b>
       <button v-if="!editing" class="mini" title="Change the words yourself" @click="startEdit">✎ Edit text</button>
       <select :value="d.label" @change="setLabel"><option>local-only</option><option>cloud-allowed</option></select>
     </div>
@@ -165,7 +165,7 @@ async function del() {
           <textarea v-model="p.text" :rows="Math.max(2, Math.ceil(p.text.length / 60))" style="width:100%"></textarea>
         </div>
       </template>
-      <textarea v-else v-model="raw" rows="18" style="width:100%;font:13px/1.5 ui-monospace,monospace"></textarea>
+      <textarea v-else v-model="raw" rows="18" style="width:100%;font:0.8125rem/1.5 ui-monospace,monospace"></textarea>
       <div class="flex gap-2" style="margin-top:8px"><button class="pri" :disabled="saveBusy" @click="saveEdit">Save changes</button><button class="ghost" @click="editing = false">Cancel</button></div>
     </div>
     <div v-if="isMeeting" class="mb-2">
@@ -209,7 +209,7 @@ async function del() {
         <div style="margin-top:4px">Labels are a best guess from the voices; they can be wrong when people talk over each other or sound alike.</div>
       </template>
       <form v-else class="flex gap-1.5 items-center flex-wrap" @submit.prevent="saveNames">
-        <label v-for="w in speakerList" :key="w" class="flex items-center gap-1.5" style="font-size:12px">{{ w }} →
+        <label v-for="w in speakerList" :key="w" class="flex items-center gap-1.5" style="font-size:0.75rem">{{ w }} →
           <input v-model="names[w]" style="width:9em" maxlength="40" /></label>
         <button class="pri" :disabled="renameBusy">Save</button><button type="button" class="ghost" @click="renaming = false">Cancel</button>
       </form>

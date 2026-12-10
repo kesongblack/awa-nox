@@ -380,7 +380,7 @@ onBeforeUnmount(() => { window.removeEventListener("keydown", onKeyDown); window
 .tmid > * { flex: none; }
 .tmid:not(.busy)::before, .tmid:not(.busy)::after { content: ""; flex: 1 1 0; }   /* centred when there is nothing to scroll; top-aligned once it can */
 .tbottom { flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); background: var(--bg); }
-.tstate { font-size: 20px; font-weight: 600; min-height: 28px; }
+.tstate { font-size: 1.25rem; font-weight: 600; min-height: 28px; }
 .towl { width: 190px; height: 190px; border-radius: 50%; border: 0; background: var(--accent); color: var(--card); display: grid; place-items: center; flex: none;
   box-shadow: 0 0 0 calc(var(--lv, 0) * 22px) color-mix(in srgb, var(--accent) 30%, transparent); transition: box-shadow .08s linear, transform .1s;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -395,16 +395,16 @@ onBeforeUnmount(() => { window.removeEventListener("keydown", onKeyDown); window
 .tl { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; text-align: left; overflow-wrap: anywhere; }
 .tlw { text-align: left; }
 .tlw.me .tl { background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
-.tlabel { font-size: 12px; color: var(--mute); margin: 0 0 3px 6px; }
+.tlabel { font-size: 0.75rem; color: var(--mute); margin: 0 0 3px 6px; }
 .terr { color: var(--hi); max-width: 440px; }
-.tdebug { max-width: 440px; font-size: 12px; }
+.tdebug { max-width: 440px; font-size: 0.75rem; }
 .thint { max-width: 360px; }
-.holdbar { width: min(440px, 100%); min-height: 96px; border-radius: 22px; border: 2px solid var(--accent); background: var(--card); color: var(--ink); font-size: 20px; font-weight: 600;
+.holdbar { width: min(440px, 100%); min-height: 96px; border-radius: 22px; border: 2px solid var(--accent); background: var(--card); color: var(--ink); font-size: 1.25rem; font-weight: 600;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; flex: none; }
 .holdbar.on { background: var(--accent); color: var(--card); transform: scale(.98); }
 .holdbar:disabled { opacity: .4; }
 .tbtns { display: flex; justify-content: center; gap: 8px; width: min(440px, 100%); }
-.tbtn { flex: 1 1 0; min-width: 0; padding: 14px 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 16px; white-space: nowrap; }
+.tbtn { flex: 1 1 0; min-width: 0; padding: 14px 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 1rem; white-space: nowrap; }
 /* shorter phones: a smaller (but still fixed) owl so the conversation keeps enough room */
 @media (max-height: 760px) { .towl { width: 140px; height: 140px; } .towlicon { width: 92px; height: 92px; } }
 @media (max-height: 700px) { .holdbar { min-height: 72px; } .tbtn { padding: 11px 6px; }  }

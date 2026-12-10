@@ -55,5 +55,5 @@ defineExpose({ add, chosen });
 .pchk input[type=checkbox] { width: 20px; height: 20px; flex: none; margin: 0; }
 .ptitle { flex: 1; min-width: 0; }
 .pmeta { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 0 28px; }
-.pmeta select, .pmeta input { font-size: 13px; padding: 4px 8px; min-width: 0; }
+.pmeta select, .pmeta input { font-size: 0.8125rem; padding: 4px 8px; min-width: 0; }
 </style>

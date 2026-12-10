@@ -173,7 +173,7 @@ const PAGES = [
 const SECTIONS = [
   { page: "workspaces", id: "set-workspaces", title: "Workspaces", words: "workspace current job side projects personal switch default label archive folder" },
   { page: "appearance", id: "set-layout", title: "Layout (Classic or Nox first)", words: "layout classic nox first home menu tabs navigation switch compare" },
-  { page: "appearance", id: "set-textsize", title: "Chat text size", words: "font text size smaller bigger zoom read" },
+  { page: "appearance", id: "set-textsize", title: "Text size", words: "font text size smaller bigger zoom read" },
   { page: "appearance", id: "set-theme", title: "Theme (light or dark)", words: "dark light auto colour color mode" },
   { page: "nox", id: "set-persona", title: "Personality and attitude", words: "name address attitude add append default reset snark style tone talk notes about you persona" },
   { page: "nox", id: "set-noxchat", title: "Tasks in chat", words: "notices tasks auto add tracker change request reply wording describe short card accept" },
@@ -262,15 +262,15 @@ const status = computed(() => ({
         </div>
       </div>
 
-      <h3 id="set-textsize" class="sh">Chat text size</h3>
+      <h3 id="set-textsize" class="sh">Text size</h3>
       <div class="topic" style="padding:12px 14px">
         <div class="flex gap-2" style="align-items:center">
-          <span style="font-size:12px">A</span>
-          <input type="range" :min="SIZES.min" :max="SIZES.max" step="1" :value="textSize" aria-label="Chat text size" style="flex:1;min-width:0;padding:0" @input="pickTextSize(Number($event.target.value))" />
-          <span style="font-size:20px">A</span>
+          <span style="font-size:0.75rem">A</span>
+          <input type="range" :min="SIZES.min" :max="SIZES.max" step="1" :value="textSize" aria-label="Text size" style="flex:1;min-width:0;padding:0" @input="pickTextSize(Number($event.target.value))" />
+          <span style="font-size:1.25rem">A</span>
           <button class="mini" :disabled="textSize === SIZES.normal" @click="pickTextSize(SIZES.normal)">Reset</button>
         </div>
-        <div class="msg assistant" style="margin:10px 0 0">This is how messages will look.</div>
+        <div class="msg assistant" style="margin:10px 0 0">This is how text will look across the app.</div>
         <div class="meta" style="margin-top:6px">Saved on this device only.</div>
       </div>
 
@@ -296,16 +296,16 @@ const status = computed(() => ({
           </div>
         </label>
         <div v-if="s.persona_enabled">
-          <label style="display:block;font-size:12px;color:var(--mute);margin-top:10px">Name
+          <label style="display:block;font-size:0.75rem;color:var(--mute);margin-top:10px">Name
             <input style="width:100%;margin-top:4px" :value="s.persona_name" maxlength="40" @change="savePersona('persona_name', $event.target.value)" />
           </label>
-          <label style="display:block;font-size:12px;color:var(--mute);margin-top:10px">How it addresses you (optional)
+          <label style="display:block;font-size:0.75rem;color:var(--mute);margin-top:10px">How it addresses you (optional)
             <input style="width:100%;margin-top:4px" :value="s.persona_address" maxlength="60" placeholder="e.g. Kris, boss" @change="savePersona('persona_address', $event.target.value)" />
           </label>
           <div class="lbl">Her attitude (built in, always used)</div>
           <div class="pdefault">{{ s.persona_default || "…" }}</div>
           <div class="lbl" style="display:flex;align-items:baseline;gap:8px"><span style="flex:1">Add to her attitude</span>
-            <a v-if="hasAdds" href="#" style="color:var(--accent);font-size:12px" @click.prevent="resetAttitude">Reset to default</a></div>
+            <a v-if="hasAdds" href="#" style="color:var(--accent);font-size:0.75rem" @click.prevent="resetAttitude">Reset to default</a></div>
           <div class="seg addseg" role="tablist" aria-label="Where the addition applies">
             <button v-for="p in ADD_PLACES" :key="p.id" role="tab" :aria-selected="addPlace === p.id" :class="{ on: addPlace === p.id }" @click="addPlace = p.id">{{ p.label }}<i v-if="(s[p.key] || '').trim()" class="dot" aria-label="(has text)"></i></button>
           </div>
@@ -319,7 +319,7 @@ const status = computed(() => ({
           <div v-if="addErr" class="err" style="margin-top:6px">{{ addErr }}</div>
           <div v-if="s.persona_style_old" class="meta" style="margin-top:6px">Your earlier attitude text was kept and moved to “Everywhere” as an addition.</div>
           <div class="meta" style="margin-top:6px">Additions change her tone only. They can't make her skip the card and your Accept, or say a change happened when it didn't; text asking for that is refused. See exactly what she gets under Nox's rules › What Nox is told.</div>
-          <label style="display:block;font-size:12px;color:var(--mute);margin-top:10px">Standing notes about you (optional)
+          <label style="display:block;font-size:0.75rem;color:var(--mute);margin-top:10px">Standing notes about you (optional)
             <textarea rows="3" style="width:100%;margin-top:4px" :value="s.persona_notes" maxlength="800" placeholder="e.g. I'm a manager in compliance; keep answers short." @change="savePersona('persona_notes', $event.target.value)"></textarea>
           </label>
         </div>
@@ -393,7 +393,7 @@ const status = computed(() => ({
         <h3 id="set-speech" class="sh">Speech recognition</h3>
         <div class="topic" style="padding:12px 14px">
           <div class="row2">
-            <label style="display:block;font-size:12px;color:var(--mute)">Spoken language
+            <label style="display:block;font-size:0.75rem;color:var(--mute)">Spoken language
               <select style="width:100%;margin-top:4px" :value="app.voice.language" @change="setVoice('stt_language', $event.target.value)">
                 <option value="">Detect (English or Tagalog)</option>
                 <option value="en">English</option>
@@ -402,13 +402,13 @@ const status = computed(() => ({
               </select>
               <span>The default only chooses between English and Tagalog, so Tagalog isn't mistaken for Indonesian. If it is still misheard, pick Tagalog here.</span>
             </label>
-            <label v-if="app.voice.large_available" style="display:block;font-size:12px;color:var(--mute)">Speech model
+            <label v-if="app.voice.large_available" style="display:block;font-size:0.75rem;color:var(--mute)">Speech model
               <select style="width:100%;margin-top:4px" :value="app.voice.model_choice" @change="setVoice('stt_model', $event.target.value)">
                 <option value="turbo">Fast (Whisper large-v3-turbo)</option>
                 <option value="large-v3">More accurate (Whisper large-v3): better for Tagalog, slower</option>
               </select>
             </label>
-            <label style="display:block;font-size:12px;color:var(--mute)">Transcribe with
+            <label style="display:block;font-size:0.75rem;color:var(--mute)">Transcribe with
               <select style="width:100%;margin-top:4px" :value="app.voice.device" @change="setVoice('stt_device', $event.target.value)">
                 <option value="cpu">Processor (works everywhere)</option>
                 <option value="cuda">Graphics card (falls back to the processor if unavailable)</option>
@@ -420,12 +420,12 @@ const status = computed(() => ({
         <h3 id="set-readaloud" class="sh">Read-aloud voice</h3>
         <div class="topic" style="padding:12px 14px">
           <div class="row2">
-            <label style="display:block;font-size:12px;color:var(--mute)">Voice
+            <label style="display:block;font-size:0.75rem;color:var(--mute)">Voice
               <select style="width:100%;margin-top:4px" :value="app.voice.voice" @change="setVoice('tts_voice', $event.target.value)">
                 <option v-for="v in app.voice.voices" :key="v" :value="v">{{ v }}</option>
               </select>
             </label>
-            <label style="display:block;font-size:12px;color:var(--mute)">Speed
+            <label style="display:block;font-size:0.75rem;color:var(--mute)">Speed
               <select style="width:100%;margin-top:4px" :value="String(app.voice.speed)" @change="setVoice('tts_speed', Number($event.target.value))">
                 <option v-for="x in [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5]" :key="x" :value="String(x)">{{ x }}×</option>
               </select>
@@ -473,7 +473,7 @@ const status = computed(() => ({
           <button class="pri" :disabled="pinBusy" @click="pinSetNew">Set the PIN</button>
         </template>
         <template v-else>
-          <label style="display:block;font-size:12px;color:var(--mute);margin-bottom:12px">Lock automatically after
+          <label style="display:block;font-size:0.75rem;color:var(--mute);margin-bottom:12px">Lock automatically after
             <select style="width:100%;margin-top:4px" :value="app.idleMinutes" @change="setIdle(Number($event.target.value))">
               <option v-for="m in app.idleChoices" :key="m" :value="m">{{ idleLabel(m) }}</option>
             </select>
@@ -585,7 +585,7 @@ const status = computed(() => ({
         <div class="meta" style="margin:0 0 6px">The Cloud switch in the message box is off by default. With it on, every send shows you the exact text first and needs your approval (unless you allow sending without asking for a while, below), and is only possible for topics and documents marked cloud-allowed. Every send is written to a log, with a copy of the exact text.</div>
         <div class="meta" style="margin:0 0 6px">Claude: {{ claude ? (claude.logged_in ? "signed in" : claude.installed ? "not signed in (run `claude auth login` in Ubuntu)" : "not installed") : "checking…" }}</div>
         <button class="mini" @click="toggleLog">{{ logText === null ? "Show the cloud log" : "Hide the cloud log" }}</button>
-        <pre v-if="logText !== null" style="white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:12px/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0 0">{{ logText || "Nothing has been sent yet." }}</pre>
+        <pre v-if="logText !== null" style="white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:0.75rem/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0 0">{{ logText || "Nothing has been sent yet." }}</pre>
       </div>
 
       <h3 id="set-claude" class="sh">Claude (cloud)</h3>
@@ -603,12 +603,12 @@ const status = computed(() => ({
         </label>
         <div class="meta" style="margin:0 0 10px">Until the time is up, with the Cloud switch on, messages go straight to Claude with no preview. Local-only topics and documents are still never sent, you are still asked if the text looks like it holds a password or key, and every send is still logged.</div>
         <div class="row2">
-          <label style="display:block;font-size:12px;color:var(--mute)">Model
+          <label style="display:block;font-size:0.75rem;color:var(--mute)">Model
             <select style="width:100%;margin-top:4px" :value="s.claude_model" @change="set('claude_model', $event.target.value)">
               <option v-for="m in s.claude_models" :key="m.id" :value="m.id">{{ m.label }}</option>
             </select>
           </label>
-          <label style="display:block;font-size:12px;color:var(--mute)">Effort
+          <label style="display:block;font-size:0.75rem;color:var(--mute)">Effort
             <select style="width:100%;margin-top:4px" :value="s.claude_effort" @change="set('claude_effort', $event.target.value)">
               <option v-for="e in s.claude_efforts" :key="e" :value="e">{{ e }}</option>
             </select>
@@ -632,7 +632,7 @@ const status = computed(() => ({
             <div class="flex gap-2" style="align-items:center"><b style="flex:1;min-width:0;word-break:break-word">{{ a.label }}</b>
               <button class="mini" :disabled="!!gBusy" @click="gRename(a)">Rename</button></div>
             <div class="meta">{{ a.email || "account" }} · {{ a.connected ? "connected" : "sign-in expired or revoked" }}</div>
-            <ul v-if="a.connected" style="margin:6px 0;padding-left:18px;font-size:13px"><li v-for="x in a.scopes" :key="x.scope">{{ x.label }}</li></ul>
+            <ul v-if="a.connected" style="margin:6px 0;padding-left:18px;font-size:0.8125rem"><li v-for="x in a.scopes" :key="x.scope">{{ x.label }}</li></ul>
             <div v-if="a.connected" class="meta" style="margin:0 0 6px">Edits: <b>{{ a.edits_on ? "on" : "off" }}</b>{{ a.edits_on ? " (each change still needs your Accept)" : a.can_edit ? " (permission given at Google, but switched off here)" : " (not allowed: read only)" }}</div>
             <div class="flex gap-2" style="flex-wrap:wrap">
               <button v-if="!a.connected" class="pri" :disabled="!!gBusy" @click="gConnect(a.can_edit, a.id)">Connect again</button>
@@ -684,17 +684,17 @@ const status = computed(() => ({
 .setrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--line); padding: 13px 14px; min-height: 60px; cursor: pointer; }
 .setrow:last-child { border-bottom: 0; }
 .setrow:active, .setrow:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.seticon { font-size: 22px; width: 28px; text-align: center; flex: none; }
+.seticon { font-size: 1.375rem; width: 28px; text-align: center; flex: none; }
 .setmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .setmain b { font-weight: 600; }
 .setmain .meta { margin: 0; }
-.setgo { font-size: 22px; color: var(--mute); flex: none; }
-.pdefault { font-size: 13px; line-height: 1.45; color: var(--mute); background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; }
+.setgo { font-size: 1.375rem; color: var(--mute); flex: none; }
+.pdefault { font-size: 0.8125rem; line-height: 1.45; color: var(--mute); background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; }
 .addseg { overflow-x: auto; scrollbar-width: none; }
-.addseg button { flex: 1 0 auto; padding: 7px 10px; font-size: 13px; white-space: nowrap; position: relative; }
+.addseg button { flex: 1 0 auto; padding: 7px 10px; font-size: 0.8125rem; white-space: nowrap; position: relative; }
 .addseg .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-left: 5px; vertical-align: middle; opacity: .8; }
 .sethead { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
-.sethead h2 { font-size: 18px; margin: 0; font-weight: 600; flex: 1; min-width: 0; }
+.sethead h2 { font-size: 1.125rem; margin: 0; font-weight: 600; flex: 1; min-width: 0; }
 .sh { scroll-margin-top: 72px; }             /* a search hit or deep link lands below the fixed header */
 @media (max-width: 520px) { .row2 { grid-template-columns: 1fr; gap: 12px; } }   /* phones: one choice per line, so long options aren't cut off */
 </style>

@@ -62,7 +62,7 @@ async function del() {
         </label>
       </div>
       <div v-if="choices.length" style="margin:8px 0 4px">
-        <div style="font-size:12px;color:var(--mute)">Must be done first (this task can't start or finish until these are done)</div>
+        <div style="font-size:0.75rem;color:var(--mute)">Must be done first (this task can't start or finish until these are done)</div>
         <div style="max-height:9.5em;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin-top:4px">
           <label v-for="c in choices" :key="c.id" class="chk" :style="{ opacity: loopers.has(c.id) ? .45 : 1 }">
             <input v-model="deps" type="checkbox" :value="c.id" :disabled="loopers.has(c.id)" />

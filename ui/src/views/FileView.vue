@@ -48,7 +48,7 @@ async function suggest() {
   <button class="ghost" style="margin-bottom:10px" @click="app.leaveDoc()">← {{ app.docBack === "tracker" ? "Tracker" : app.docBack === "files" ? "Files" : "Chat" }}</button>
   <div v-if="err" class="err">{{ err }}</div>
   <template v-else-if="f">
-    <b style="font-size:18px;word-break:break-word">{{ f.name }}</b>
+    <b style="font-size:1.125rem;word-break:break-word">{{ f.name }}</b>
     <div class="meta" style="word-break:break-all;margin:4px 0 10px">{{ f.path }}</div>
     <div v-if="f.kind === 'pdf'" class="meta" style="margin-bottom:6px">Select a phrase below to suggest a change to it.</div>
     <div class="docbody" @mouseup="f.kind === 'pdf' && grab()" @touchend="f.kind === 'pdf' && grab()">{{ f.text || "(empty)" }}</div>

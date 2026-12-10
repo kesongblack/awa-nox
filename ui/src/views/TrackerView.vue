@@ -98,7 +98,7 @@ async function addTopic() {
       <span class="pill" :class="{ local: tp.label !== 'cloud-allowed' }" :style="tp.label === 'cloud-allowed' ? 'color:var(--accent);border-color:var(--accent)' : ''" style="cursor:pointer"
             title="Tap to change: local-only topics can never be sent to the cloud"
             @click.prevent.stop="app.setTopicLabel(tp.name, tp.label === 'cloud-allowed' ? 'local-only' : 'cloud-allowed')">{{ tp.label === "cloud-allowed" ? "☁ cloud-allowed" : "🔒 local-only" }}</span>
-      <span v-if="overdueCount(tp)" class="due-over" style="font-size:12px;margin-left:6px">⚠ {{ overdueCount(tp) }} overdue</span>
+      <span v-if="overdueCount(tp)" class="due-over" style="font-size:0.75rem;margin-left:6px">⚠ {{ overdueCount(tp) }} overdue</span>
       <span class="n">{{ openCount(tp) }} open</span>
     </summary>
     <div v-if="tp.tasks.length" class="kchips" role="group" aria-label="Filter this topic by type">

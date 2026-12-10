@@ -37,7 +37,7 @@ const lines = computed(() => (cur.value ? cur.value.message.split("\n") : []));
 
 <style scoped>
 .toastpill { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90; background: #222d; color: #fff;
-  padding: 10px 18px; border-radius: 99px; font-size: 14px; pointer-events: none; box-shadow: 0 4px 14px #0006; }
+  padding: 10px 18px; border-radius: 99px; font-size: 0.875rem; pointer-events: none; box-shadow: 0 4px 14px #0006; }
 .dlghost { max-width: min(460px, 92vw); }
 .dmsg { margin: 6px 0; line-height: 1.45; word-break: break-word; }
 .dbtns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }

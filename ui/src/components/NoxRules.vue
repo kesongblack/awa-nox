@@ -265,7 +265,7 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
           <button class="sw" :class="{ on: isOn(r) }" role="switch" :aria-checked="isOn(r)" :aria-label="(isOn(r) ? 'Switch off: ' : 'Switch on: ') + r.text" :title="isOn(r) ? 'On: tap to pause this rule' : 'Off: tap to use this rule again'" @click="toggle(r)"><span class="knob"></span></button>
           <div class="rbody" @click="openEdit(r)">
             <div class="rtext">{{ r.text }}</div>
-            <div class="meta" style="font-size:12px">
+            <div class="meta" style="font-size:0.75rem">
               <span v-if="!isOn(r)" class="rtag">Off</span>
               <span v-if="r.where && r.scope" class="rtag">only about {{ r.scope }}</span>
               <span>{{ r.source === "suggested" ? "Suggested from your chats" : "Added by you" }} · {{ r.created }}</span>
@@ -292,9 +292,9 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
     <div v-if="rv.enabled" class="flex gap-2 items-center" style="margin-top:8px;flex-wrap:wrap">
       <select :value="rv.weekday" @change="reviewSet({ weekday: Number($event.target.value) })"><option v-for="(d, i) in DAYS" :key="i" :value="i">{{ d }}</option></select>
       <input type="time" :value="rv.time" style="width:auto" @change="reviewSet({ time: $event.target.value })" />
-      <span class="meta" style="font-size:12px;margin:0">Next: {{ nice(rv.next_run) }}</span>
+      <span class="meta" style="font-size:0.75rem;margin:0">Next: {{ nice(rv.next_run) }}</span>
     </div>
-    <div class="meta" style="font-size:12px;margin-top:6px;display:block">
+    <div class="meta" style="font-size:0.75rem;margin-top:6px;display:block">
       <span v-if="rv.last">Last review {{ rv.last.at }}: {{ rv.last.ok ? `read ${rv.last.looked} corrections, ${rv.last.added} new suggestion${rv.last.added === 1 ? "" : "s"}` : rv.last.error }}. </span>
       <a href="#" style="color:var(--accent)" @click.prevent="!rvBusy && !rv.running && reviewNow()">{{ rvBusy || rv.running ? "⏳ Reading the week…" : "Review now" }}</a>
     </div>
@@ -308,7 +308,7 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
         <div style="margin:4px 0 0 48px">
           <span class="rtag">{{ kindLabel(r.problem) }}</span>
           <select v-model="r.scope"><option value="">Everywhere</option><option v-for="t in topicNames" :key="t" :value="t">Only for {{ t }}</option></select>
-          <div v-for="(q, i) in r.quotes" :key="i" class="meta" style="font-size:12px;margin-top:4px">{{ q.who === "Nox" ? "Nox said" : "You said" }} ({{ q.where }}): “{{ q.text }}”<span v-if="q.before" style="opacity:.8"> · after Nox said: “{{ q.before.slice(0, 120) }}{{ q.before.length > 120 ? "…" : "" }}”</span></div>
+          <div v-for="(q, i) in r.quotes" :key="i" class="meta" style="font-size:0.75rem;margin-top:4px">{{ q.who === "Nox" ? "Nox said" : "You said" }} ({{ q.where }}): “{{ q.text }}”<span v-if="q.before" style="opacity:.8"> · after Nox said: “{{ q.before.slice(0, 120) }}{{ q.before.length > 120 ? "…" : "" }}”</span></div>
         </div>
       </div>
       <div class="flex gap-2" style="margin-top:8px">
@@ -320,7 +320,7 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
       <div class="meta" style="margin:10px 0 4px">Things a rule can't fix (nothing is changed; for you to decide):</div>
       <div v-for="r in rvNotes" :key="r.id" class="srow">
         <div><span class="rtag">{{ kindLabel(r.problem) }}</span>{{ r.text }}</div>
-        <div v-for="(q, i) in r.quotes" :key="i" class="meta" style="font-size:12px;margin-top:4px">{{ q.who === "Nox" ? "Nox said" : "You said" }} ({{ q.where }}): “{{ q.text }}”</div>
+        <div v-for="(q, i) in r.quotes" :key="i" class="meta" style="font-size:0.75rem;margin-top:4px">{{ q.who === "Nox" ? "Nox said" : "You said" }} ({{ q.where }}): “{{ q.text }}”</div>
         <button class="mini ghost" style="margin-top:4px" @click="reviewDismiss([r.id])">Dismiss</button>
       </div>
     </template>
@@ -341,7 +341,7 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
           <textarea v-model="r.text" rows="2" maxlength="300" style="width:100%"></textarea></div>
         <div style="margin:4px 0 0 48px">
           <select v-model="r.scope"><option value="">Everywhere</option><option v-for="t in topicNames" :key="t" :value="t">Only for {{ t }}</option></select>
-          <div v-for="(q, i) in r.quotes" :key="i" class="meta" style="font-size:12px;margin-top:4px">You said ({{ q.where }}): “{{ q.text }}”</div>
+          <div v-for="(q, i) in r.quotes" :key="i" class="meta" style="font-size:0.75rem;margin-top:4px">You said ({{ q.where }}): “{{ q.text }}”</div>
         </div>
       </div>
       <div class="flex gap-2" style="margin-top:8px">
@@ -363,7 +363,7 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
       <details v-for="s in told" :key="s.id" class="told">
         <summary>{{ s.title }}</summary>
         <pre>{{ s.text }}</pre>
-        <div v-if="s.note" class="meta" style="font-size:12px">{{ s.note }}</div>
+        <div v-if="s.note" class="meta" style="font-size:0.75rem">{{ s.note }}</div>
         <div v-if="TOLD_LINKS[s.id]" class="toldlinks">
           <a v-for="l in TOLD_LINKS[s.id]" :key="l.label" href="#" @click.prevent="follow(l)">{{ l.label }} →</a>
         </div>
@@ -374,28 +374,28 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
 </template>
 
 <style scoped>
-.cnt { font-size: 12px; font-weight: 400; color: var(--mute); margin-left: 6px; }
+.cnt { font-size: 0.75rem; font-weight: 400; color: var(--mute); margin-left: 6px; }
 .rtools { display: flex; gap: 8px; }
 .rtools input { flex: 1; min-width: 0; }
 .rtools .pri { flex: none; white-space: nowrap; }
 .chips { display: flex; gap: 6px; overflow-x: auto; margin-top: 10px; padding-bottom: 2px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
-.chips button { flex: none; font: inherit; font-size: 13px; border: 1px solid var(--line); background: none; color: var(--ink); border-radius: 99px; padding: 5px 11px; white-space: nowrap; }
+.chips button { flex: none; font: inherit; font-size: 0.8125rem; border: 1px solid var(--line); background: none; color: var(--ink); border-radius: 99px; padding: 5px 11px; white-space: nowrap; }
 .chips button span { color: var(--mute); margin-left: 2px; }
 .chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .chips button.on span { color: #fff; opacity: .85; }
 .empty { display: block; padding: 14px 0 4px; }
 .rgroup { margin-top: 14px; }
 .ghead > .meta { white-space: nowrap; flex: none; }
-.ghead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.ghead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 0.8125rem; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .rrow { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .rrow:last-child { border-bottom: 0; }
 .rrow.off .rbody { opacity: .5; }
 .rbody { flex: 1; min-width: 0; cursor: pointer; }
 .rtext { line-height: 1.4; }
-.quote { display: block; font-size: 12px; font-style: italic; }
-.rtag { font-size: 11px; border: 1px solid var(--line); border-radius: 8px; padding: 1px 6px; }
-.rbadge { font-size: 11px; background: var(--accent); color: #fff; border-radius: 10px; padding: 1px 8px; margin-left: 6px; font-weight: 400; }
+.quote { display: block; font-size: 0.75rem; font-style: italic; }
+.rtag { font-size: 0.6875rem; border: 1px solid var(--line); border-radius: 8px; padding: 1px 6px; }
+.rbadge { font-size: 0.6875rem; background: var(--accent); color: #fff; border-radius: 10px; padding: 1px 8px; margin-left: 6px; font-weight: 400; }
 /* on/off switch */
 .sw { position: relative; flex: none; width: 40px; height: 24px; margin-top: 1px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); padding: 0; cursor: pointer; transition: background .15s; }
 .sw .knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); transition: transform .15s; }
@@ -408,8 +408,8 @@ const nice = s => s ? new Date(s).toLocaleString(undefined, { weekday: "short", 
 .places { display: flex; flex-direction: column; gap: 4px; }
 .place { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; cursor: pointer; background: var(--card); }
 .place input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--accent); }
-.place b { font-weight: 600; display: block; font-size: 14px; }
-.place small { color: var(--mute); font-size: 12px; display: block; }
+.place b { font-weight: 600; display: block; font-size: 0.875rem; }
+.place small { color: var(--mute); font-size: 0.75rem; display: block; }
 .place.on { border-color: var(--accent); }
 .srow { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .srow.off { opacity: .45; }
@@ -418,5 +418,5 @@ select { max-width: 100%; }
 .told summary { cursor: pointer; font-weight: 600; }
 .toldlinks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0 2px; }
 .toldlinks a { color: var(--accent); }
-.told pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.4; max-height: 50vh; overflow-y: auto; margin: 6px 0; }
+.told pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; line-height: 1.4; max-height: 50vh; overflow-y: auto; margin: 6px 0; }
 </style>

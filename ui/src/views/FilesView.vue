@@ -172,17 +172,17 @@ const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Bool
 .files { position: relative; padding-bottom: 20px; }
 .find { width: 100%; padding: 11px 14px; border-radius: 12px; background: var(--card); }
 .bar3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 4px; }
-.act { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px; font: inherit; font-size: 14px; white-space: nowrap;
+.act { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px; font: inherit; font-size: 0.875rem; white-space: nowrap;
   color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .act.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.sec { margin: 18px 2px 8px; font-size: 13px; font-weight: 600; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
+.sec { margin: 18px 2px 8px; font-size: 0.8125rem; font-weight: 600; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 14px 0 8px; }
-.crumb { font: inherit; font-size: 14px; padding: 4px 2px; border: 0; background: none; color: var(--accent); cursor: pointer; }
+.crumb { font: inherit; font-size: 0.875rem; padding: 4px 2px; border: 0; background: none; color: var(--accent); cursor: pointer; }
 .sep { color: var(--mute); }
 .list { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
 .row { display: flex; gap: 10px; align-items: center; padding: 10px 12px; }
 .row + .row { border-top: 1px solid var(--line); }
-.ico { flex: none; width: 24px; text-align: center; font-size: 18px; }
+.ico { flex: none; width: 24px; text-align: center; font-size: 1.125rem; }
 .row .hmain { flex: 1; min-width: 0; }
 .row .hmain b { overflow-wrap: anywhere; }
 .showmore { display: block; margin: 8px auto 0; }

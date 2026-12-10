@@ -108,7 +108,7 @@ const close = () => { ui.jobEdit = null; };
       <input v-model.number="f.meetingsDays" type="number" min="1" max="90" style="width:4.5em" :disabled="!f.meetings" /> days</label>
     <div v-if="docs.length" class="mt-2">
       <div class="meta">Documents in “{{ f.topic }}”:</div>
-      <label v-for="d in docs" :key="d" class="chk" style="font-size:14px"><input v-model="f.docs" type="checkbox" :value="d" /> {{ d }}</label>
+      <label v-for="d in docs" :key="d" class="chk" style="font-size:0.875rem"><input v-model="f.docs" type="checkbox" :value="d" /> {{ d }}</label>
     </div>
     <div class="flex gap-1.5 items-center mt-2">
       <input v-model="f.filePath" style="flex:1;min-width:0" placeholder="A file from your folders (optional)" />

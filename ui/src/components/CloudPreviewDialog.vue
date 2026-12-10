@@ -50,7 +50,7 @@ const labelPill = l => l === "cloud-allowed" ? "☁ cloud-allowed" : "🔒 local
     <div v-if="pv.warnings.length" class="err" style="margin:8px 0">⚠ This text seems to contain {{ pv.warnings.join(", ") }}. Check it before sending.</div>
 
     <button class="mini" style="margin:8px 0" @click="showText = !showText">{{ showText ? "Hide" : "Show" }} the exact text that will be sent ({{ pv.chars }} characters)</button>
-    <pre v-if="showText" style="white-space:pre-wrap;word-break:break-word;max-height:38vh;overflow:auto;font:12px/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:0 0 10px">{{ pv.text }}</pre>
+    <pre v-if="showText" style="white-space:pre-wrap;word-break:break-word;max-height:38vh;overflow:auto;font:0.75rem/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:0 0 10px">{{ pv.text }}</pre>
 
     <div class="meta" style="margin-bottom:10px">A copy of exactly what is sent, and when, is kept in the cloud log on your laptop.</div>
 

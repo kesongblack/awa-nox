@@ -289,8 +289,8 @@ const onKey = e => { if (e.key === "Enter" && !e.shiftKey && !touch) { e.prevent
       <span v-if="fileT" class="fname">{{ fileT.name }}</span>
       <input v-if="!fileT" v-model="docName" class="dname" list="docnames" placeholder="Document name" />
       <div v-if="hasTarget && !(fileT && fileT.repo) && !isRO" class="seg" style="border-radius:99px">
-        <button :class="{ on: fileMode === 'ask' }" style="padding:5px 12px;font-size:13px" @click="setMode('ask')">Ask</button>
-        <button :class="{ on: fileMode === 'change' }" style="padding:5px 12px;font-size:13px" @click="setMode('change')">Change</button>
+        <button :class="{ on: fileMode === 'ask' }" style="padding:5px 12px;font-size:0.8125rem" @click="setMode('ask')">Ask</button>
+        <button :class="{ on: fileMode === 'change' }" style="padding:5px 12px;font-size:0.8125rem" @click="setMode('change')">Change</button>
       </div>
       <datalist id="docnames"><option v-for="n in known" :key="n" :value="n"></option></datalist>
       <span class="meta">{{ noteText() }}</span>
@@ -325,7 +325,7 @@ const onKey = e => { if (e.key === "Enter" && !e.shiftKey && !touch) { e.prevent
       <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice mode on: replies are read aloud' : 'Voice mode off'" :aria-pressed="app.voiceMode" @click="toggleVoiceMode">{{ app.voiceMode ? "🔊" : "🔈" }}</button>
       <button v-if="micOk" class="micbtn" :class="{ on: micState === 'rec', busy: micState === 'busy' }" :title="micState === 'rec' ? 'Tap to stop' : 'Speak (tap, talk, tap again)'" @click="micClick">
         <svg v-if="micState !== 'rec'" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
-        <span v-else style="font-size:11px;font-weight:600">{{ mmss(recSecs) }}</span>
+        <span v-else style="font-size:0.6875rem;font-weight:600">{{ mmss(recSecs) }}</span>
       </button>
       <button class="go" title="Send" aria-label="Send" @click="send"><IconSend /></button>
     </div>
