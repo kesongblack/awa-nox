@@ -9,7 +9,7 @@ Rules that never bend (and how this file keeps them):
     suggestions, not routing, not the All view, not search, not scheduled jobs. It starts empty.
   * It never proposes a task or a change. If a message sounds like a request, it is still just listened to.
 Standard library, chatcontext (summary of older turns) and persona (name and tone) only."""
-import json, threading, time
+import json, re, threading, time
 from pathlib import Path
 
 from . import chatcontext
@@ -22,9 +22,19 @@ SYSTEM = ("You are %s, listening. The person is talking about how work is going 
           "If they ask a question, answer it briefly and kindly. If something sounds unsafe or like they are in real distress, say you care "
           "and suggest they talk to someone they trust.")
 # Added after the personality, so no tone setting outranks it. Letting off steam stays welcome; agreeing that they should be gone does not.
+# Heavy talk is steered by conversation; the crisis line is only for when they say they are about to act.
 CARE = ("Whatever your tone: never agree that dying, disappearing, being gone or hurting themselves would be better, and never suggest "
-        "nobody would notice or care. If they talk that way, say simply and warmly that you are glad they are here, ask if they are safe, "
-        "and mention they can call 1553 (the crisis line in the Philippines) or someone they trust.")
+        "nobody would notice or care. Ordinary complaints about work or a bad day need none of what follows: just answer them normally. "
+        "If they talk about dying or disappearing, do not jump to hotlines or a warning. Stay in the conversation like a friend: "
+        "say you are glad they are here, name what sounds heavy, and ask one gentle question about it, such as what made today so much, "
+        "or who or what makes it a little lighter. Steer them toward that, one step at a time. "
+        "Only if they say they are about to hurt themselves, or have decided how or when, tell them plainly and warmly to call 1553 "
+        "(the crisis line in the Philippines) or 911 now, or to get someone to be with them.")
+# The small model can't be relied on to notice the one case that matters most, so it is checked here: words that say they are about to act.
+_ACTING = re.compile(r"\b(?:kill(?:ing)? myself|end(?:ing)? my life|(?:going|gonna|about|want|plan(?:ning)?) to (?:end it(?!\s+with\b)|die(?!\s+(?:of|from|laughing)\b)|kill myself|hurt myself)"
+                     r"|end(?:ing)? it (?:all )?(?:tonight|today|now)|suicide (?:tonight|today|now)|magpapakamatay)\b", re.I)
+URGENT = ("I'm not going anywhere, but I don't want you alone with this right now. Please call 1553 or 911, "
+          "or ask someone you trust to come and be with you. Will you?")
 _FOLD_LOCK = threading.Lock()
 
 
@@ -84,6 +94,8 @@ def ask(root, text, llm, settings):
     reply = llm(msgs)
     if settings.get("persona_enabled", True):
         reply = persona.clean_reply(reply, text, [m["content"] for m in hist if m["role"] == "assistant"])
+    if _ACTING.search(text.replace("\u2019", "'")) and "1553" not in reply:
+        reply = reply.rstrip() + "\n\n" + URGENT
     _add(root, "assistant", reply)
     if aside:
         def run():

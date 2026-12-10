@@ -114,5 +114,14 @@ from nox import backup
 keep, audio = backup.data_files()
 check("backup includes the venting chat and every workspace", Path("venting/chat.jsonl") in keep and Path("workspaces/side-projects/workspace.json") in keep and Path("workspaces.json") in keep)
 check("another workspace's recordings are treated as audio too", Path("workspaces/side-projects/data/topics/beta/meetings/m1/audio.webm") in audio)
+# the one case checked in code: saying they are about to act always gets the crisis line, whatever the model says
+import tempfile as _t
+for words, urgent in [("I've decided, I'm going to end it tonight.", True), ("I want to kill myself", True),
+                      ("Sometimes I think it would be easier if I just disappeared.", False), ("This meeting is killing me", False),
+                      ("I'm going to end it with this vendor", False),
+                      ("I'm going to die of boredom", False)]:
+    r = venting.ask(_t.mkdtemp(), words, lambda m: "ok", {"persona_enabled": False})
+    check("crisis line %s: %s" % ("added" if urgent else "not added", words), ("1553" in r) == urgent)
+
 print("%d passed, %d failed" % (ok, bad))
 sys.exit(1 if bad else 0)
