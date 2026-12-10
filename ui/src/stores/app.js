@@ -74,7 +74,7 @@ export const useApp = defineStore("app", () => {
 
   const lit = computed(() => (tab.value === "editor" || tab.value === "drawio") ? (editor.value && editor.value.back) || "chat" : tab.value === "docs" ? docBack.value || "chat"
     : tab.value === "settings" ? (settingsBack.value === "docs" ? "chat" : settingsBack.value) : tab.value);
-  const title = computed(() => ({ home: "Nox", today: "Today", tracker: "Tracker", docs: "Document", chat: layout.value === "nox" ? "Nox" : "Chat", files: "Files", editor: "Editor", drawio: "Drawing", settings: "Settings", search: "Search", venting: "Venting" })[tab.value]);
+  const title = computed(() => ({ home: "Nox", today: "Today", tracker: "Tracker", docs: "Document", chat: layout.value === "nox" ? "Nox" : "Chat", files: "Files", editor: "Editor", drawio: "Drawing", settings: "Settings", search: "Search", venting: "Private" })[tab.value]);
 
   function setTab(t) { tab.value = t; }
   function goTab(t) { docOpen.value = null; docMode.value = null; tab.value = t; }

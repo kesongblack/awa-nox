@@ -268,3 +268,5 @@ main.noxchat .chatin{bottom:calc(8px + env(safe-area-inset-bottom))}
 .crow>.voicesw.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .crow>.micbtn.on{background:#e5484d;color:#fff}
 .crow>.go{background:var(--accent);color:#fff}
+
+.homebtn{background:none;border:0;padding:0;color:inherit;font:inherit}

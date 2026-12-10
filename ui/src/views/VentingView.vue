@@ -30,7 +30,7 @@ onMounted(load);
     </div>
     <div v-if="err" class="err">{{ err }}</div>
     <div class="ventinput">
-      <textarea v-model="text" rows="2" placeholder="Vent here" aria-label="Vent here" @keydown.enter.exact.prevent="send"></textarea>
+      <textarea v-model="text" rows="2" placeholder="Type here" aria-label="Type here" @keydown.enter.exact.prevent="send"></textarea>
       <button class="pri" :disabled="busy || !text.trim()" @click="send">Send</button>
     </div>
   </div>

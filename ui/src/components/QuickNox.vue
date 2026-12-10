@@ -10,6 +10,7 @@ import { useUi } from "../stores/ui";
 import NoxIcon from "./NoxIcon.vue";
 import TalkScreen from "./TalkScreen.vue";
 import IconSend from "./IconSend.vue";
+import { opensPrivate } from "../lib/private";
 import IconSpeaker from "./IconSpeaker.vue";
 import CloudSwitch from "./CloudSwitch.vue";
 import ModelPicker from "./ModelPicker.vue";
@@ -134,6 +135,7 @@ async function sendCloud(t) {
 async function send() {
   const t = text.value.trim();
   if (!t || busy.value) return;
+  if (opensPrivate(t)) { text.value = ""; hint.value = ""; if (!props.home) open.value = false; app.goTab("venting"); return; }
   const ans = cardAnswer(t);
   if (ans && liveCardId()) {            // "go" / "yes" / "no" to the card on screen: the card runs it (same as its buttons); no model reply
     text.value = ""; hint.value = "";
@@ -191,7 +193,7 @@ async function proposeTasks(t, auto = false) {
   } catch (e) { hint.value = e.message; }
   scroll();
 }
-const CHIPS = ["What's due this week?", "Show the latest minutes", "What did I decide last week?", "I need to vent"];
+const CHIPS = ["What's due this week?", "Show the latest minutes", "What did I decide last week?"];
 function useChip(t) { if (busy.value) return; text.value = t; send(); }
 function toggleVoice() {
   app.setVoiceMode(!app.voiceMode);
@@ -288,7 +290,6 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
     <div v-if="open" class="noxsheet" :class="{ home }" :role="home ? 'region' : 'dialog'" :aria-label="'Quick chat with ' + name">
       <div class="noxhead">
         <span class="noxav"><NoxIcon :size="26" /></span><b>{{ name }}</b><span class="meta" style="margin:0">{{ app.cloudOn ? "cloud" : "local" }}</span>
-        <button class="mini" title="Vent: a private chat that never leaves this device" aria-label="Venting (private)" @click="open = false; app.goTab('venting')">Vent 🔒</button>
         <button class="mini" title="Saves this conversation and starts a fresh one" aria-label="New chat" @click="newChat">＋ New chat</button>
         <button class="mini" title="Saved conversations" aria-label="History" @click="view === 'chat' ? showHistory() : (view = 'chat')">{{ view === 'chat' ? 'History' : 'Back' }}</button>
         <button v-if="!home" class="mini" title="Close" aria-label="Close" @click="open = false">✕</button>

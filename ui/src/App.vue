@@ -92,7 +92,11 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
 <template>
   <LockScreen v-if="app.locked" />
   <header v-else>
-    <h1>{{ app.title }}</h1>
+    <h1>
+      <!-- Nox-first: away from the home screen, the title is the way back to Nox -->
+      <button v-if="app.layout === 'nox' && app.tab !== 'home'" class="homebtn" aria-label="Back to Nox" @click="app.goTab('home')"><span aria-hidden="true">‹ </span>{{ app.title }}</button>
+      <template v-else>{{ app.title }}</template>
+    </h1>
     <button v-if="wsx.current" class="wschip" :title="'Workspace: ' + (wsx.all ? 'All' : wsx.current.name)" :aria-label="'Workspace: ' + (wsx.all ? 'All' : wsx.current.name) + '. Tap to switch.'" :aria-expanded="wsOpen" @click="wsOpen = !wsOpen">
       <span class="wsdot" :style="{ background: wsx.all ? '#888' : wsx.current.color }"></span>{{ wsx.all ? "All" : wsx.current.name }} <span aria-hidden="true">▾</span>
     </button>
@@ -130,13 +134,10 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
   <template v-if="!app.locked && app.layout === 'nox' && menuOpen">
     <div class="menudim" @click="menuOpen = false"></div>
     <div class="appmenu" role="menu">
-      <button role="menuitem" @click="go('home')">Nox</button>
       <button role="menuitem" @click="go('tracker')">Tracker</button>
       <button role="menuitem" @click="goHistory">History</button>
       <button role="menuitem" @click="go('files')">Files</button>
-      <button role="menuitem" @click="go('venting')">Venting 🔒</button>
       <hr />
-      <button role="menuitem" @click="go('search')">Search</button>
       <button role="menuitem" @click="goSettings">Settings</button>
       <button v-if="app.pinSet" role="menuitem" @click="menuOpen = false; lockNow()">Lock</button>
     </div>

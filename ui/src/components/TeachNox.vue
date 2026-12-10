@@ -86,7 +86,7 @@ onMounted(load);
   <RoutingWords v-else-if="tab === 'routing'" />
 
   <template v-else-if="tab === 'suggested'">
-    <div class="hint">Suggestions from this workspace's chats only (never the venting chat). Nothing is saved until you accept; accepted ones are marked as suggested.</div>
+    <div class="hint">Suggestions from this workspace's chats only. Nothing is saved until you accept; accepted ones are marked as suggested.</div>
     <NoxRules part="suggested" />
     <NoxRules part="told" @go="go" />
   </template>
