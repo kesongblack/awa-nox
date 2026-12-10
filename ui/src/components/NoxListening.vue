@@ -36,6 +36,7 @@ const uid = "nl" + Math.random().toString(36).slice(2, 8);   // clip-path ids mu
       <path fill="none" stroke="var(--owl-eye, var(--nox-eye))" stroke-width="1.2" stroke-linecap="round" d="M12.5 25.2l1.2-1.4 1.2 1.4M17.1 25.2l1.2-1.4 1.2 1.4"/>
     <!-- her star and gold monocle -->
     <path fill="var(--nox-gold)" d="M16 1L17 3.6L19.6 4.6L17 5.6L16 8.2L15 5.6L12.4 4.6L15 3.6Z"/><g fill="none" stroke="var(--nox-gold)"><circle cx="20.5" cy="14.6" r="4.5" stroke-width=".85"/><path stroke-width=".55" stroke-linecap="round" d="M24.2 17.2C26.6 19.8 26 23.4 22.8 25.4"/></g><circle cx="22.6" cy="25.5" r=".65" fill="var(--nox-gold)"/>
+      <path fill="none" stroke="#fff" stroke-width=".65" stroke-linecap="round" d="M17.6 13.4C17.8 12.4 18.4 11.6 19.3 11.2"/><path fill="#fff" stroke="var(--nox-gold)" stroke-width=".45" stroke-linejoin="round" d="M24.4 7.4L25.2 9.9L27.7 10.7L25.2 11.5L24.4 14L23.6 11.5L21.1 10.7L23.6 9.9Z"/>
     </g>
   </svg>
 </template>

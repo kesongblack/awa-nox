@@ -10,6 +10,7 @@ import { getTheme, setTheme } from "../lib/theme";
 import { SIZES, getTextSize, setTextSize } from "../lib/textsize";
 import { getBarge, setBarge, getTimings, setTimings } from "../lib/talkprefs";
 import TeachNox from "../components/TeachNox.vue";
+import { cameo, setCameo } from "../lib/vesper";
 import { useWorkspaces } from "../stores/workspace";
 const wsx = useWorkspaces();
 import WorkspaceSettings from "../components/WorkspaceSettings.vue";
@@ -22,6 +23,7 @@ function pickTheme(t) { theme.value = t; setTheme(t); }
 const barge = ref(getBarge()), timings = ref(getTimings());
 
 const app = useApp();
+function showCameo() { cameo.preview = true; app.setLayout("nox"); app.goTab("home"); }
 const ui = useUi();
 const s = remember("settings", ref(app.settings || null)), err = ref("");
 const path = ref("");
@@ -182,6 +184,7 @@ const SECTIONS = [
   { page: "rules", id: "nox-suggest", title: "Suggest rules from my chats", words: "suggest rules chats corrections" },
   { page: "rules", id: "nox-routing", title: "Routing", words: "routing words phrases add block send message task action test sentence route" },
   { page: "rules", id: "nox-told", title: "What Nox is told", words: "instructions prompt built-in fixed checks safety" },
+  { page: "nox", id: "set-cameo", title: "Little sister's visits", words: "cameo owl sister peek visit sound effects sfx" },
   { page: "nox", id: "set-noxlog", title: "Nox actions log", words: "log accept decline history changes" },
   { page: "voice", id: "set-talk", title: "Talk (hands-free)", words: "interrupt barge timings push to talk headphones" },
   { page: "voice", id: "set-speech", title: "Speech recognition", words: "language tagalog english whisper model large turbo graphics card gpu processor cpu transcribe" },
@@ -285,6 +288,23 @@ const status = computed(() => ({
 
     <!-- Nox -->
     <template v-else-if="page.id === 'nox'">
+      <h3 id="set-cameo" class="sh">Little sister's visits</h3>
+      <div class="topic" style="padding:12px 14px">
+        <label class="flex gap-3 items-start cursor-pointer">
+          <input type="checkbox" :checked="cameo.on" style="width:22px;height:22px;flex:none" @change="setCameo('on', $event.target.checked)" />
+          <div>
+            <b style="font-weight:600">Let her peek in</b>
+            <div class="meta">About once a day, on Nox's home screen (Nox first layout). Tap her to shoo her away.</div>
+          </div>
+        </label>
+        <label class="flex gap-3 items-center cursor-pointer" style="margin-top:12px">
+          <input type="checkbox" :checked="cameo.sound" style="width:22px;height:22px;flex:none" @change="setCameo('sound', $event.target.checked)" />
+          <b style="font-weight:600">Sound effects</b>
+        </label>
+        <button class="mini" style="margin-top:12px" @click="showCameo">Show me now</button>
+        <div class="meta" style="margin-top:6px">Saved on this device only.</div>
+      </div>
+
       <h3 id="set-persona" class="sh">Personality</h3>
       <div v-if="!s" class="meta">Loading…</div>
       <div v-else class="topic" style="padding:12px 14px">

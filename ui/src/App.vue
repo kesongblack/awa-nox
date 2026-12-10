@@ -26,6 +26,7 @@ import { remember } from "./lib/remember";
 import ClaudeCodeDialog from "./components/ClaudeCodeDialog.vue";
 import CloudPreviewDialog from "./components/CloudPreviewDialog.vue";
 import QuickNox from "./components/QuickNox.vue";
+import VesperPeek from "./components/VesperPeek.vue";
 import { useMeet } from "./stores/meet";
 import { useWorkspaces } from "./stores/workspace";
 import { askText, notify } from "./lib/dialogs";
@@ -167,6 +168,7 @@ onBeforeUnmount(() => { unBack(); clearInterval(lockTimer); document.removeEvent
   </nav>
 
   <QuickNox v-if="!app.locked && app.layout === 'classic' && !wsx.all" />
+  <VesperPeek v-if="!app.locked && app.layout === 'nox' && app.tab === 'home' && !wsx.all" />
 
   <template v-if="!app.locked">   <!-- nothing from the app shows over the lock screen (a recording keeps going in the background) -->
   <SaveDialog v-if="ui.save" />
