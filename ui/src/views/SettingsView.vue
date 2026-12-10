@@ -294,7 +294,7 @@ const status = computed(() => ({
           <input type="checkbox" :checked="cameo.on" style="width:22px;height:22px;flex:none" @change="setCameo('on', $event.target.checked)" />
           <div>
             <b style="font-weight:600">Let her peek in</b>
-            <div class="meta">About once a day, on Nox's home screen (Nox first layout). Tap her to shoo her away.</div>
+            <div class="meta">About once a day, while you're in hands-free Talk. Tap her to shoo her away.</div>
           </div>
         </label>
         <label class="flex gap-3 items-center cursor-pointer" style="margin-top:12px">

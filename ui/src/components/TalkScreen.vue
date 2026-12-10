@@ -8,6 +8,7 @@ import { cardFromHistory, noteCard, isNo, isYes, looksActionable, wantsActions, 
 import ActionBatch from "./ActionBatch.vue";
 import { useApp } from "../stores/app";
 import NoxIcon from "./NoxIcon.vue";
+import VesperPeek from "./VesperPeek.vue";
 import TaskProposals from "./TaskProposals.vue";
 
 // Push-to-talk conversation with Nox. HOLD Space (laptop) or HOLD the owl (phone) while you talk, and let go when you are done: that is the
@@ -332,6 +333,7 @@ onBeforeUnmount(() => { window.removeEventListener("keydown", onKeyDown); window
 
 <template>
   <div class="talk" role="dialog" :aria-label="'Talk with ' + props.name">
+    <VesperPeek :quiet="state === 'listening' && !holding" :busy="holding || state === 'thinking' || state === 'speaking'" />
     <!-- the conversation scrolls in its own area; the hold button and controls stay fixed at the bottom, so nothing can cover them -->
     <!-- top: status and Nox stay put, always the same size; only the conversation below scrolls -->
     <div class="ttop">

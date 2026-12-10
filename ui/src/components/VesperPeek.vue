@@ -1,11 +1,11 @@
 <script setup>
-// Little sister's cameo: about once a day she peeks in from the left edge of Nox's home screen, Nox gives her a look,
+// Little sister's cameo: about once a day, in hands-free Talk, she peeks in from the left edge, Nox gives her a look,
 // and she ducks out again. No words, only sound effects. Tapping her shoos her away. Switch: Settings > Nox.
-import { onBeforeUnmount, onMounted, ref } from "vue";
-import { useMeet } from "../stores/meet";
+// quiet: nobody is talking, so she may visit. busy: you or Nox started talking, so she vanishes without a sound.
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { cameo, sfx } from "../lib/vesper";
 
-const meet = useMeet();
+const props = defineProps({ quiet: Boolean, busy: Boolean });
 const stage = ref("");            // "" (not here), "wait", "peek", "in", "bye"
 let steps = [], watcher = null, first = null;
 const at = (ms, fn) => steps.push(setTimeout(fn, ms));
@@ -28,19 +28,21 @@ function leave() {
   at(700, () => { stage.value = ""; look(false); });
 }
 
-// Her daily visit waits for a quiet moment: app in view, not typing, not talking, not recording a meeting.
+// Her daily visit waits for a quiet moment with the app in view.
 function maybeVisit() {
   const today = new Date().toDateString();
   if (!cameo.on || stage.value || localStorage.getItem("nox.cameoDay") === today) return;
-  if (document.visibilityState !== "visible" || meet.busy()) return;
-  // (the message box can have the cursor while empty, so only half-written text counts as typing)
-  if (document.querySelector(".talk, dialog[open]") || document.activeElement?.value) return;
+  if (!props.quiet || document.visibilityState !== "visible") return;
   localStorage.setItem("nox.cameoDay", today);
   play();
 }
 
+watch(() => props.busy, busy => {
+  if (busy && stage.value) { clear(); stage.value = ""; look(false); }
+});
+
 onMounted(() => {
-  if (cameo.preview) { cameo.preview = false; at(500, play); }    // "Show me now" in Settings
+  if (cameo.preview) { cameo.preview = false; at(900, play); }    // "Show me now" in Settings
   first = setTimeout(maybeVisit, 8000);
   watcher = setInterval(maybeVisit, 30000);
 });
@@ -65,7 +67,7 @@ onBeforeUnmount(() => { clear(); clearTimeout(first); clearInterval(watcher); lo
 </template>
 
 <style scoped>
-.peek { position: fixed; left: 0; bottom: calc(160px + env(safe-area-inset-bottom)); z-index: 31; padding: 0; border: 0; background: none; cursor: pointer;
+.peek { position: fixed; left: 0; top: 88px; z-index: 61; padding: 0; border: 0; background: none; cursor: pointer;
   transform-origin: 50% 90%; transform: translateX(-130%) rotate(24deg); transition: transform .45s cubic-bezier(.3, 1.5, .6, 1); }
 .peek.peek { transform: translateX(-52%) rotate(24deg); }
 .peek.in { transform: translateX(-12%) rotate(20deg); }

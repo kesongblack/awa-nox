@@ -11,7 +11,8 @@ import NoxIcon from "./NoxIcon.vue";
 import TalkScreen from "./TalkScreen.vue";
 import IconSend from "./IconSend.vue";
 import { secretPhrase, openStoryChat } from "../lib/private";
-import IconSpeaker from "./IconSpeaker.vue";
+import IconHeadset from "./IconHeadset.vue";
+import { cameo } from "../lib/vesper";
 import CloudSwitch from "./CloudSwitch.vue";
 import ModelPicker from "./ModelPicker.vue";
 import TopicScope from "./TopicScope.vue";
@@ -41,6 +42,7 @@ const name = ref("Nox");
 const box = ref(null), ta = ref(null);
 const micOk = micSupported();
 const talking = ref(false);   // the full-screen hands-free Talk view
+onMounted(() => { if (cameo.preview) talking.value = true; });   // "Show me now" in Settings: the visit happens in Talk
 const micState = ref("idle");   // idle | rec | busy
 let recorder = null;
 
@@ -338,7 +340,7 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
             <button @click="plusKind = 'slash'">Slash commands…</button>
             <button @click="plusOpen = false; ui.meeting = true">Meeting: record or upload…</button>
             <button @click="plusOpen = false; ui.google = true">Google Drive and Calendar…</button>
-            <button v-if="micOk" @click="plusOpen = false; stopSpeaking(); talking = true">Talk (hands-free)</button>
+            <button :aria-pressed="app.voiceMode" @click="plusOpen = false; toggleVoice()">Read replies aloud: {{ app.voiceMode ? "on" : "off" }}</button>
           </template>
           <template v-else>
             <div class="hint">Which topic is it for?</div>
@@ -352,7 +354,7 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
           <button class="plus" title="Add" aria-label="Add" :aria-expanded="plusOpen" @click="togglePlus"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           <CloudSwitch @say="m => hint = m" />
           <ModelPicker @say="m => hint = m" />
-          <button class="voicesw" :class="{ on: app.voiceMode }" :title="app.voiceMode ? 'Voice on: replies are read aloud' : 'Voice off'" :aria-pressed="app.voiceMode" @click="toggleVoice"><IconSpeaker :on="app.voiceMode" /></button>
+          <button v-if="micOk" class="talkbtn" title="Talk (hands-free)" aria-label="Talk (hands-free)" @click="plusOpen = false; stopSpeaking(); talking = true"><IconHeadset /></button>
           <button v-if="micOk" class="micbtn" :class="{ on: micState === 'rec', busy: micState === 'busy' }" :title="micState === 'rec' ? 'Tap to send' : 'Speak'" @click="mic">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
           </button>
