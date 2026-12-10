@@ -253,3 +253,6 @@ body:has(main.noxchat){padding-bottom:0}
 main.noxchat.chatpage{min-height:calc(100dvh - 80px)}
 main.noxchat .chatin{bottom:calc(8px + env(safe-area-inset-bottom))}
 .scope{width:100%}
+
+/* Chat text size (Settings > Appearance) */
+.msg,.noxbox textarea,.chatin textarea{font-size:var(--chat-fs,16px)}

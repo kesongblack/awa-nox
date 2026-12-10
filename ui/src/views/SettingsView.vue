@@ -7,6 +7,7 @@ import { useUi } from "../stores/ui";
 import { speak } from "../lib/tts";
 import { addPasskey, passkeySupported } from "../lib/passkey";
 import { getTheme, setTheme } from "../lib/theme";
+import { SIZES, getTextSize, setTextSize } from "../lib/textsize";
 import { getBarge, setBarge, getTimings, setTimings } from "../lib/talkprefs";
 import TeachNox from "../components/TeachNox.vue";
 import { useWorkspaces } from "../stores/workspace";
@@ -14,6 +15,8 @@ const wsx = useWorkspaces();
 import WorkspaceSettings from "../components/WorkspaceSettings.vue";
 import { remember } from "../lib/viewcache";
 
+const textSize = ref(getTextSize());
+function pickTextSize(n) { textSize.value = n; setTextSize(n); }
 const theme = ref(getTheme());
 function pickTheme(t) { theme.value = t; setTheme(t); }
 const barge = ref(getBarge()), timings = ref(getTimings());
@@ -170,6 +173,7 @@ const PAGES = [
 const SECTIONS = [
   { page: "workspaces", id: "set-workspaces", title: "Workspaces", words: "workspace current job side projects personal switch default label archive folder" },
   { page: "appearance", id: "set-layout", title: "Layout (Classic or Nox first)", words: "layout classic nox first home menu tabs navigation switch compare" },
+  { page: "appearance", id: "set-textsize", title: "Chat text size", words: "font text size smaller bigger zoom read" },
   { page: "appearance", id: "set-theme", title: "Theme (light or dark)", words: "dark light auto colour color mode" },
   { page: "nox", id: "set-persona", title: "Personality and attitude", words: "name address attitude add append default reset snark style tone talk notes about you persona" },
   { page: "nox", id: "set-noxchat", title: "Tasks in chat", words: "notices tasks auto add tracker change request reply wording describe short card accept" },
@@ -256,6 +260,18 @@ const status = computed(() => ({
         <div class="seg" role="radiogroup" aria-label="Layout">
           <button v-for="o in [['classic', 'Classic'], ['nox', 'Nox first']]" :key="o[0]" :class="{ on: app.layout === o[0] }" role="radio" :aria-checked="app.layout === o[0]" @click="app.setLayout(o[0])">{{ o[1] }}</button>
         </div>
+      </div>
+
+      <h3 id="set-textsize" class="sh">Chat text size</h3>
+      <div class="topic" style="padding:12px 14px">
+        <div class="flex gap-2" style="align-items:center">
+          <span style="font-size:12px">A</span>
+          <input type="range" :min="SIZES.min" :max="SIZES.max" step="1" :value="textSize" aria-label="Chat text size" style="flex:1;min-width:0;padding:0" @input="pickTextSize(Number($event.target.value))" />
+          <span style="font-size:20px">A</span>
+          <button class="mini" :disabled="textSize === SIZES.normal" @click="pickTextSize(SIZES.normal)">Reset</button>
+        </div>
+        <div class="msg assistant" style="margin:10px 0 0">This is how messages will look.</div>
+        <div class="meta" style="margin-top:6px">Saved on this device only.</div>
       </div>
 
       <h3 id="set-theme" class="sh">Theme</h3>
