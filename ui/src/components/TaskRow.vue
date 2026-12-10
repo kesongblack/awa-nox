@@ -78,6 +78,7 @@ const openDoc = () => isPathLike(props.t.doc) ? app.openFile(props.t.doc, "track
         <span v-if="t.priority" :class="'p-' + t.priority">{{ t.priority }}</span>
         <span v-if="t.status !== 'todo' && t.status !== 'done'">{{ t.status }}</span>
         <span v-if="t.estimate">{{ t.estimate }}</span>
+        <span v-if="t.label === 'local-only'" title="Never sent to Claude">🔒 local-only</span>
         <span v-if="t.due" :class="dueState && 'due-' + (dueState === 'today' ? 'soon' : dueState)">{{ dueState === "over" ? "⚠ overdue " : dueState === "today" ? "📅 due today " : dueState === "soon" ? "⏰ due soon " : "due " }}{{ t.due }}</span>
         <span v-if="t.kind === 'compliance'">📋 compliance</span>
         <span v-if="t.repeat">↻ {{ t.repeat }}</span>

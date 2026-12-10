@@ -22,7 +22,7 @@ const loopers = computed(() => {
 const choices = computed(() => tp().tasks.filter(t => t.id !== props.task.id && (!t.archived || deps.value.includes(t.id))));
 
 onMounted(() => {
-  for (const k of ["title", "status", "priority", "due", "estimate", "kind", "repeat", "doc", "notes"]) f[k] = props.task[k] || "";
+  for (const k of ["title", "status", "priority", "due", "estimate", "kind", "repeat", "doc", "notes", "label"]) f[k] = props.task[k] || "";
   deps.value = (props.task.depends || "").split(",").filter(Boolean);
   dlg.value.showModal();
 });
@@ -72,6 +72,10 @@ async function del() {
       </div>
       <label>Doc<input v-model="f.doc" placeholder="file name or path" /></label>
       <label>Notes<textarea v-model="f.notes" rows="2"></textarea></label>
+      <label class="chk" style="margin-top:10px">
+        <input type="checkbox" :checked="f.label === 'local-only'" @change="f.label = $event.target.checked ? 'local-only' : ''" />
+        <span>🔒 Local-only: never send this task to Claude</span>
+      </label>
       <div class="flex gap-2 mt-3.5">
         <button type="button" class="ghost" style="color:var(--hi)" @click="del">Delete</button>
         <span class="flex-1"></span>

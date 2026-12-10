@@ -383,6 +383,22 @@ def topic_label(topic):
     return (tp or {}).get("label") or "local-only"
 
 
+# ---- tasks marked local-only: never part of anything sent to the cloud, even from a cloud-allowed topic ----
+def private_tasks(topic):
+    tp = next((t for t in load_topics() if t["name"] == topic), None)
+    return [t for t in (tp or {}).get("tasks", []) if t.get("label") == "local-only"]
+
+
+def cloud_safe_history(topic, msgs):
+    """Earlier chat messages that may go to the cloud. While a topic has a local-only task, the model on the laptop may have talked about it,
+    so only the messages that were themselves exchanged with the cloud are sent, and none that name such a task."""
+    private = private_tasks(topic)
+    if not private:
+        return msgs
+    names = [t["title"].lower() for t in private if t.get("title")]
+    return [m for m in msgs if m.get("via") in ("cloud", "claude-code") and not any(n in str(m.get("content", "")).lower() for n in names)]
+
+
 def ask_hermes(topic, text, model=None, conv=None, llm=None):
     """Main chat. llm=None: the local model, called directly (Hermes is no longer in this path). llm=function: the cloud route, which only the gate in cloud.py provides."""
     model = model if model in {m["id"] for m in MODELS} else MODELS[0]["id"]
@@ -393,14 +409,21 @@ def ask_hermes(topic, text, model=None, conv=None, llm=None):
         cloud.note("topic chat (messages and task list)", topic, tp.get("label"))
     meta = next((c for c in load_convs(topic) if c["id"] == conv_id(conv)), None)
     task = next((t for t in tp["tasks"] if meta and meta.get("task_id") and t["id"] == meta["task_id"]), None)
+    private = {t["id"] for t in private_tasks(topic)} if llm else set()      # left out of the cloud route only
+    if llm and task and task["id"] in private:
+        cloud.note("task", task["title"], "local-only")                          # a chat about that task: the whole send is refused
+    elif llm and private:
+        cloud.note("tasks marked local-only", "%d in this topic" % len(private), "local-only", sent=False, why="marked local-only")
     if task:  # a conversation about one task only sees that task: small, focused context
         det = "; ".join(f"{k}: {task[k]}" for k in ("status", "priority", "estimate", "due", "repeat", "doc", "notes") if task.get(k))
         system = (f"You are the user's work assistant. This conversation is about one task, '{task['title']}', "
                   f"in the topic '{topic}'. Details: {det or 'none'}. Be concise and practical.")
     else:
-        tasks = "\n".join(f"- [{t['status']}] {t['title']} (due {t['due'] or 'n/a'}, {t['priority'] or 'no'} priority)"
-                          + (" [waiting on: " + ", ".join(b["title"] for b in taskrules.blockers(tp, t)) + "]" if taskrules.blockers(tp, t) else "")
-                          for t in tp["tasks"] if not t.get("archived")) or "(no tasks yet)"
+        def waits(t):
+            names = [b["title"] for b in taskrules.blockers(tp, t) if b["id"] not in private]
+            return " [waiting on: " + ", ".join(names) + "]" if names else ""
+        tasks = "\n".join(f"- [{t['status']}] {t['title']} (due {t['due'] or 'n/a'}, {t['priority'] or 'no'} priority)" + waits(t)
+                          for t in tp["tasks"] if not t.get("archived") and t["id"] not in private) or "(no tasks yet)"
         system = (f"You are the user's work assistant, helping with the topic '{topic}'. "
                   f"Be concise and practical. Current tasks:\n{tasks}")
     if not llm:      # the files attached to this chat, and what the topic's other documents and chats say about the question (local model only)
@@ -416,9 +439,12 @@ def ask_hermes(topic, text, model=None, conv=None, llm=None):
         extra = persona.system_text(files.load_settings(), text, "topics")
         if extra:
             system = system + "\n\n" + extra + " Never let the personality make an answer less accurate or less useful. Do not mention earlier messages unless the user's message needs them."
-    history = [{"role": m["role"], "content": m["content"]} for m in load_chat(topic, conv)][-20:]
+    earlier = load_chat(topic, conv)
+    if llm:
+        earlier = cloud_safe_history(topic, earlier)
+    history = [{"role": m["role"], "content": m["content"]} for m in earlier][-20:]
     msgs = [{"role": "system", "content": system}] + history + [{"role": "user", "content": text}]
-    append_chat(topic, "user", text, conv)  # saved at once, so a slow or failed reply never loses the question
+    append_chat(topic, "user", text, conv, **({"via": "cloud"} if llm else {}))  # saved at once, so a slow or failed reply never loses the question
     reply = llm(msgs) if llm else call_ollama(msgs, model, 0.5)
     if not llm and extra:
         reply = persona.clean_reply(reply, text, [m["content"] for m in history if m["role"] == "assistant"])
@@ -1006,7 +1032,10 @@ def recent_history(topic, conv, llm, n=6):
         return []
     if llm:
         cloud.note("earlier messages", topic, topic_label(topic))
-    return [{"role": m["role"], "content": m["content"][:1500]} for m in load_chat(topic, conv)][-n:]
+    earlier = load_chat(topic, conv)
+    if llm:
+        earlier = cloud_safe_history(topic, earlier)
+    return [{"role": m["role"], "content": m["content"][:1500]} for m in earlier][-n:]
 
 
 def ask_text(topic, conv, name, text, question, model, icon, llm=None, system=None, extra_note="", attach=None):
@@ -1258,7 +1287,10 @@ def propose_doc(topic, name, instruction, model, llm=None, draft=None):
     tasks_sent = not llm or tp.get("label") == cloud.CLOUD_ALLOWED  # the task list is topic data: never sent from a local-only topic
     if llm:
         cloud.note("task list", topic, tp.get("label") or "local-only", sent=tasks_sent, why="" if tasks_sent else "topic is local-only")
-    tasks = "\n".join(f"- [{t['status']}] {t['title']} (due {t['due'] or 'n/a'})" for t in tp["tasks"] if not t.get("archived")) if tasks_sent else ""
+    private = {t["id"] for t in private_tasks(topic)} if llm else set()
+    if private and tasks_sent:
+        cloud.note("tasks marked local-only", "%d in this topic" % len(private), "local-only", sent=False, why="marked local-only")
+    tasks = "\n".join(f"- [{t['status']}] {t['title']} (due {t['due'] or 'n/a'})" for t in tp["tasks"] if not t.get("archived") and t["id"] not in private) if tasks_sent else ""
     tasks = tasks or "(none)"
     system = ("You write and edit work documents for the user. Reply with ONLY the complete document text, with no "
               "preface, no explanation and no code fences. Use only facts the user gave you or that are in the current "
