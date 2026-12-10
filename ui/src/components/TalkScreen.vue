@@ -381,7 +381,7 @@ onBeforeUnmount(() => { window.removeEventListener("keydown", onKeyDown); window
 .tmid:not(.busy)::before, .tmid:not(.busy)::after { content: ""; flex: 1 1 0; }   /* centred when there is nothing to scroll; top-aligned once it can */
 .tbottom { flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); background: var(--bg); }
 .tstate { font-size: 1.25rem; font-weight: 600; min-height: 28px; }
-.towl { width: 190px; height: 190px; border-radius: 50%; border: 0; background: var(--accent); color: var(--card); display: grid; place-items: center; flex: none;
+.towl { width: 190px; height: 190px; border-radius: 50%; border: 0; background: var(--nox-tile); display: grid; place-items: center; flex: none;
   box-shadow: 0 0 0 calc(var(--lv, 0) * 22px) color-mix(in srgb, var(--accent) 30%, transparent); transition: box-shadow .08s linear, transform .1s;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .towl.speaking { animation: noxpulse 1.6s ease-in-out infinite; }

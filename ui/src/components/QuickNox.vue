@@ -365,10 +365,10 @@ function fabClick() { if (longPressed) { longPressed = false; return; } open.val
 
 <style scoped>
 .noxfab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30; width: 56px; height: 56px; border-radius: 50%; border: 0;
-  background: var(--accent); color: var(--card); font-weight: 700; font-size: 1.375rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  background: var(--nox-tile); color: var(--card); font-weight: 700; font-size: 1.375rem; box-shadow: 0 4px 14px rgba(0,0,0,.3); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .noxsheet { position: fixed; right: 10px; left: 10px; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 30; max-width: 460px; margin-left: auto; max-height: 70vh;
   display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 8px 28px rgba(0,0,0,.35); overflow: hidden; }
-.noxav { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: var(--card); flex: none; }
+.noxav { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--nox-tile); flex: none; }
 .noxav.sm { width: 26px; height: 26px; margin-top: 2px; }
 .noxthread { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); }
 .noxrow { display: flex; gap: 6px; align-items: flex-start; }

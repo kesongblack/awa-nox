@@ -38,14 +38,14 @@ try { var t = localStorage.getItem("awa.theme"); if (t === "light" || t === "dar
 /* Light mode loading screen: soft and pale instead of navy (dark mode above is unchanged). */
 :root[data-theme=light] #boot{background:radial-gradient(120% 80% at 50% 35%,#ffffff 0%,#f2f6fb 50%,#e4ecf6 100%);color:#26323f}
 :root[data-theme=light] #boot .owl{filter:drop-shadow(0 10px 22px rgba(58,110,168,.25))}
-:root[data-theme=light] #boot .owl rect{fill:#4f7fb8;stroke:rgba(255,255,255,.6)}
+:root[data-theme=light] #boot .owl rect{fill:#dbe7f5;stroke:rgba(255,255,255,.6)}
 :root[data-theme=light] #boot .sub,:root[data-theme=light] #boot .msg{color:#6b7787}
 :root[data-theme=light] #boot .bar{background:rgba(58,110,168,.15)}
 :root[data-theme=light] #boot .bar i,:root[data-theme=light] #boot button{background:#3a6ea8;color:#fff}
 @media(prefers-color-scheme:light){
 :root:not([data-theme=dark]) #boot{background:radial-gradient(120% 80% at 50% 35%,#ffffff 0%,#f2f6fb 50%,#e4ecf6 100%);color:#26323f}
 :root:not([data-theme=dark]) #boot .owl{filter:drop-shadow(0 10px 22px rgba(58,110,168,.25))}
-:root:not([data-theme=dark]) #boot .owl rect{fill:#4f7fb8;stroke:rgba(255,255,255,.6)}
+:root:not([data-theme=dark]) #boot .owl rect{fill:#dbe7f5;stroke:rgba(255,255,255,.6)}
 :root:not([data-theme=dark]) #boot .sub,:root:not([data-theme=dark]) #boot .msg{color:#6b7787}
 :root:not([data-theme=dark]) #boot .bar{background:rgba(58,110,168,.15)}
 :root:not([data-theme=dark]) #boot .bar i,:root:not([data-theme=dark]) #boot button{background:#3a6ea8;color:#fff}}
@@ -55,16 +55,8 @@ try { var t = localStorage.getItem("awa.theme"); if (t === "light" || t === "dar
 <body>
 <div id="app"><div id="boot" role="status">
   <svg class="owl" viewBox="0 0 512 512" aria-hidden="true">
-    <rect width="512" height="512" rx="112" fill="#1f3a5f" stroke="rgba(127,167,217,.35)" stroke-width="6"/>
-    <g transform="translate(80 76) scale(11)">
-      <path fill="#e8edf3" d="M5.5 3.5l5.5 4.2h10l5.5-4.2v11.2c0 7.6-4.6 13.8-10.5 13.8S5.5 22.3 5.5 14.7z"/>
-      <g class="eye"><circle cx="11.5" cy="14" r="4.4" fill="#7fa7d9"/><circle cx="11.5" cy="15.2" r="1.7" fill="#e8edf3"/></g>
-      <g class="eye"><circle cx="20.5" cy="14" r="4.4" fill="#7fa7d9"/><circle cx="20.5" cy="15.2" r="1.7" fill="#e8edf3"/></g>
-      <path fill="#e8edf3" d="M7 13.9a4.5 4.5 0 0 1 9 0z"/>
-      <path fill="#e8edf3" d="M16 13.9a4.5 4.5 0 0 1 9 0z"/>
-      <path fill="#7fa7d9" d="M14.4 18.6h3.2L16 21.6z"/>
-      <path fill="none" stroke="#7fa7d9" stroke-width="1.2" stroke-linecap="round" d="M12.5 25.2l1.2-1.4 1.2 1.4M17.1 25.2l1.2-1.4 1.2 1.4"/>
-    </g>
+    <rect width="512" height="512" rx="112" fill="#16202f" stroke="rgba(127,167,217,.35)" stroke-width="6"/>
+    <g transform="translate(80 76) scale(11)"><path fill="#5b83b6" d="M5.5 3.5L11 7.7L21 7.7L26.5 3.5L26.5 14.7C26.5 22.3 21.9 28.5 16 28.5C10.1 28.5 5.5 22.3 5.5 14.7Z"/><g class="eye"><circle cx="11.5" cy="14" r="4.4" fill="#e6eef8"/><circle cx="11.5" cy="15.2" r="1.7" fill="#16202f"/></g><g class="eye"><circle cx="20.5" cy="14" r="4.4" fill="#e6eef8"/><circle cx="20.5" cy="15.2" r="1.7" fill="#16202f"/></g><path fill="#5b83b6" d="M7 13.9C7 7.9 16 7.9 16 13.9ZM16 13.9C16 7.9 25 7.9 25 13.9Z"/><path fill="#f6b04a" d="M14.4 18.6L17.6 18.6L16 21.6Z"/><path fill="none" stroke="#e6eef8" stroke-width="1.2" stroke-linecap="round" d="M12.5 25.2L13.7 23.8L14.9 25.2M17.1 25.2L18.3 23.8L19.5 25.2"/><path fill="#f2c94c" d="M16 1L17 3.6L19.6 4.6L17 5.6L16 8.2L15 5.6L12.4 4.6L15 3.6Z"/><g fill="none" stroke="#f2c94c"><circle cx="20.5" cy="14.6" r="4.5" stroke-width=".85"/><path stroke-width=".55" stroke-linecap="round" d="M24.2 17.2C26.6 19.8 26 23.4 22.8 25.4"/></g><circle cx="22.6" cy="25.5" r=".65" fill="#f2c94c"/></g>
   </svg>
   <h1>Nox</h1>
   <p class="sub">AI Work Assistant</p>

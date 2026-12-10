@@ -4,9 +4,10 @@
 
 /* Light mode: soft backgrounds, a lighter blue accent (white text on it still reads clearly). Dark mode below is unchanged. */
 :root{--bg:#f5f8fc;--card:#fff;--ink:#26323f;--mute:#6b7787;--line:#e1e7ef;--accent:#3a6ea8;--hi:#c0392b;--med:#d68910;--lo:#7f8c8d;--ok:#1e8449}
-/* The owl on its own (lock screen, empty Nox chat) in light mode: blue body, pale eyes, warm beak, so the face shows instead of a dark blob. */
-:root[data-theme=light] :is(.lock,.noxempty){--owl-body:#4f7fb8;--owl-eye:#e6eef8;--owl-pupil:#2f5f96;--owl-beak:#f0a840}
-@media(prefers-color-scheme:light){:root:not([data-theme=dark]) :is(.lock,.noxempty){--owl-body:#4f7fb8;--owl-eye:#e6eef8;--owl-pupil:#2f5f96;--owl-beak:#f0a840}}
+/* Nox's own colours (her owl and the circle behind her), light and dark. */
+:root{--nox-tile:#dbe7f5;--nox-body:#3f6698;--nox-eye:#fff;--nox-pupil:#1b2a40;--nox-beak:#e8960c;--nox-gold:#d19300}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--nox-tile:#16202f;--nox-body:#5b83b6;--nox-eye:#e6eef8;--nox-pupil:#16202f;--nox-beak:#f6b04a;--nox-gold:#f2c94c}}
+:root[data-theme=dark]{--nox-tile:#16202f;--nox-body:#5b83b6;--nox-eye:#e6eef8;--nox-pupil:#16202f;--nox-beak:#f6b04a;--nox-gold:#f2c94c}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mute:#93a0b0;--line:#2b3441;--accent:#7fa7d9}}
 :root[data-theme=dark]{--bg:#12161c;--card:#1b222b;--ink:#e8edf3;--mute:#93a0b0;--line:#2b3441;--accent:#7fa7d9}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
