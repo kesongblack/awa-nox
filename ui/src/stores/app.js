@@ -83,7 +83,20 @@ export const useApp = defineStore("app", () => {
   function leaveSettings() { tab.value = settingsBack.value === "docs" ? "chat" : settingsBack.value || topTab(); }
   function openDocFromTask(topic, name, back) { docBack.value = back || "tracker"; docOpen.value = { topic, name: String(name).replace(/\.md$/i, "") }; docMode.value = null; tab.value = "docs"; }
   function openDocFromChat(topic, name) { docBack.value = "chat"; docOpen.value = { topic, name }; docMode.value = null; tab.value = "docs"; }
-  function openFile(path, back) { docBack.value = back || "chat"; docOpen.value = { path }; docMode.value = null; tab.value = "docs"; }
+  // A meeting's Word copy or recording opens as the meeting itself (player, timestamps, speakers), the same screen as everywhere else.
+  async function meetingOf(path) {
+    try { return (await api("/api/file/meeting?path=" + encodeURIComponent(path))).doc; } catch (e) { return null; }
+  }
+  async function openFile(path, back) {
+    const m = await meetingOf(path);
+    if (m) return openDocFromTask(m.topic, m.name, back || "chat");
+    docBack.value = back || "chat"; docOpen.value = { path }; docMode.value = null; tab.value = "docs";
+  }
+  // Tapping a recording: a meeting's recording opens the meeting; any other recording is left to the caller (it downloads).
+  async function openRecording(path, back, otherwise) {
+    const m = await meetingOf(path);
+    if (m) openDocFromTask(m.topic, m.name, back); else otherwise();
+  }
   function openEditor(path, back) { editor.value = { path, back: back || "chat" }; tab.value = /\.drawio$/i.test(path) ? "drawio" : "editor"; }
   function leaveEditor() { const b = editor.value ? editor.value.back : "chat"; editor.value = null; tab.value = b; }
   // The phone's Back button: one step back inside the app (see lib/backnav.js). Returns false at the top level (Today).
@@ -156,6 +169,6 @@ export const useApp = defineStore("app", () => {
   }
 
   return { topics, archivedTopics, trash, setTopics, status, priority, kind, tab, chatTopic, fStatus, fPri, fKind, hideDone, open, settings, models, cloud, model, layout, setLayout, docOpen, docMode, docBack, settingsBack, settingsPage, cloudOn, turnCloud, pickClaude, claudeStatus, checkClaude, setTopicLabel, voice, voiceMode, loadVoice, setVoiceMode, locked, pinSet, checkAuth, idleMinutes, idleChoices, hasPasskey, passkeyReady, searchQ,
-    navBack, editor, openEditor, leaveEditor, editOnOpen, lit, title, load, runTopics, setTab, goTab, openSettings, leaveSettings, openDocFromTask, openDocFromChat, openFile, leaveDoc,
+    navBack, editor, openEditor, leaveEditor, editOnOpen, lit, title, load, runTopics, setTab, goTab, openSettings, leaveSettings, openDocFromTask, openDocFromChat, openFile, openRecording, leaveDoc,
     ensureModels, pickModel, loadSettings };
 });

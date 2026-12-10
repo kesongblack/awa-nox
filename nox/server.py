@@ -1455,6 +1455,7 @@ def meeting_run(mid, topic, title, language, conv, audio, nspk=0):
         while doc_path(topic, name).exists():
             n += 1
             name = "%s (%d)" % (base, n)
+        name = safe_name(name)          # exactly as the document is saved, so the transcript finds its recording again
         with LOCK:
             topics = load_topics()
             tp = next(t for t in topics if t["name"] == topic)
@@ -1497,7 +1498,8 @@ def meeting_audio(topic, name):
     for meta in base.glob("*/meta.json") if base.exists() else []:
         try:
             info = json.loads(meta.read_text(encoding="utf-8"))
-            if info.get("name") != safe_name(name):
+            # compared the way the document is saved: older records say "... (2)" where the document is "... 2"
+            if not info.get("name") or safe_name(info["name"]) != safe_name(name):
                 continue
         except (OSError, ValueError):
             continue

@@ -45,6 +45,16 @@ def read_file(q: Params):
         return files.read_file(q["path"], pages)
 
 
+@router.get("/file/meeting")
+def meeting_of_file(q: Params):
+    """Is this file the Word copy or the recording of a meeting? Then the app opens the meeting itself."""
+    with file_errors():
+        doc = filing.source_of(server.WS(), files.inside_roots(q["path"]))
+    if doc and server.doc_path(doc["topic"], doc["name"]).is_file():
+        return {"doc": doc}
+    return {"doc": None}
+
+
 @router.get("/file/download")
 def download_file(q: Params):
     with file_errors():

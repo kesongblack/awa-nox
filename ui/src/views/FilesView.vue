@@ -78,11 +78,11 @@ const editItem = x => editable(x) ? [{ label: "Edit", run: () => app.openEditor(
 const fileMenu = x => [...editItem(x), { label: "Download", run: () => download(x) }, { label: "Rename", run: () => rename(x) }, { label: "Move", run: () => startMove(x) }, { label: "Delete", danger: true, run: () => remove(x) }];
 const dirMenu = x => [{ label: "Rename", run: () => rename(x) }, { label: "Move", run: () => startMove(x) }, { label: "Delete", danger: true, run: () => remove(x) }];
 const foundMenu = x => [...editItem(x), { label: "Download", run: () => download(x) }, { label: "Open its folder", run: () => openFolder(x.folder) }];
-const open = x => isAudio(x.name) ? download(x) : app.openFile(x.abs, "files");
+const open = x => isAudio(x.name) ? app.openRecording(x.abs, "files", () => download(x)) : app.openFile(x.abs, "files");
 const editable = x => /\.(docx|xlsx|pptx|drawio)$/i.test(x.name);
 const icon = n => isAudio(n) ? "🎧" : /\.(png|jpe?g|webp|bmp|tiff?)$/i.test(n) ? "🖼" : /\.xlsx$/i.test(n) ? "📊" : /\.pptx$/i.test(n) ? "📽" : "📄";
 const where = x => x.folder ? x.folder.split("/").join(" › ") : "Files";
-const isAudio = n => /\.(webm|ogg|m4a|aac|mp3|wav|flac|mp4|opus|mka|wma)$/i.test(n);      // tapping a recording downloads it, to play on the device
+const isAudio = n => /\.(webm|ogg|m4a|aac|mp3|wav|flac|mp4|opus|mka|wma)$/i.test(n);      // a meeting's recording opens the meeting; any other downloads
 const kb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 const dt = t => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const crumbs = () => { const parts = (d.value.path || "").split("/").filter(Boolean); return parts.map((p, i) => ({ name: p, path: parts.slice(0, i + 1).join("/") })); };

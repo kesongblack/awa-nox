@@ -82,5 +82,28 @@ check("recording goes beside its transcript", r == "Current job/PDMS/Standup/Mee
 check("filed once only: a removed recording is not brought back", filing.recording(server.WS(), T, "Meeting - Standup 2026-12-10 2", sound) is None and not (drop / r).exists())
 check("the original recording is untouched", sound.read_bytes() == b"sound")
 
+ws = server.WS()
+want = {"topic": T, "name": "Meeting - Standup 2026-12-10 2"}
+word = drop / "Current job" / "PDMS" / "Standup" / "Meeting - Standup 2026-12-10 2.docx"
+check("the Word copy leads back to its meeting", filing.source_of(ws, word) == want)
+word.rename(drop / "moved.docx")
+check("also after it is moved", filing.source_of(ws, drop / "moved.docx") == want)
+(drop / "moved.docx").write_bytes(b"my own edit")
+check("a copy you changed opens as a file", filing.source_of(ws, drop / "moved.docx") is None)
+server.write_doc(T, "Meeting - Sync 2026-12-10", "local-only", "y")
+r = filing.recording(ws, T, "Meeting - Sync 2026-12-10", sound)
+check("the recording leads to its meeting", filing.source_of(ws, drop / r) == {"topic": T, "name": "Meeting - Sync 2026-12-10"})
+(drop / "song.webm").write_bytes(b"la")
+check("other recordings do not", filing.source_of(ws, drop / "song.webm") is None)
+check("other documents open as files", filing.source_of(ws, drop / "Current job" / "PDMS" / "Public plan.docx") is None)
+check("nothing outside the Files folder", filing.source_of(ws, sound) is None)
+
+mdir = server.WS().meetings_dir(server.slug(T)) / "abc"
+mdir.mkdir(parents=True)
+(mdir / "audio.webm").write_bytes(b"sound")
+(mdir / "meta.json").write_text('{"name": "Meeting - Twice 2026-12-10 (2)"}', encoding="utf-8")
+check("a second recording with the same title finds its audio", (server.meeting_audio(T, "Meeting - Twice 2026-12-10 2") or {}).get("id") == "abc")
+check("and no other transcript gets it", server.meeting_audio(T, "Meeting - Twice 2026-12-10") is None)
+
 print("test_filing: %d passed, %d failed" % (ok, bad))
 raise SystemExit(1 if bad else 0)

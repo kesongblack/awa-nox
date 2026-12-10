@@ -72,11 +72,14 @@ let poll = null;
 // A meeting transcript keeps its recording: paragraphs that begin "**[m:ss]**" become buttons that jump to that moment.
 const audioUrl = computed(() => d.value && d.value.audio ? wsUrl("/api/meeting/audio?topic=" + encodeURIComponent(topic) + "&id=" + d.value.audio.id) : "");
 const toSec = t => t.split(":").map(Number).reduce((a, x) => a * 60 + x, 0);
+// A transcript gets this layout with or without its recording; without one the times are just labels.
 const parts = computed(() => {
-  if (!d.value || !d.value.audio) return null;
+  if (!d.value || !(d.value.audio || (isMeeting.value && /^\*\*\[\d+(?::\d+){1,2}\]/m.test(d.value.body)))) return null;
   return d.value.body.split(/\n{2,}/).map(p => {
     const m = p.match(/^\*\*\[(\d+(?::\d+){1,2})\](?: ([^*\n]+?):)?\*\*\s*([\s\S]*)$/);
-    return m ? { t: m[1], sec: toSec(m[1]), who: m[2] || "", text: m[3] } : { text: p };
+    if (m) return { t: m[1], sec: toSec(m[1]), who: m[2] || "", text: m[3] };
+    const h = p.match(/^#{1,6}\s+(.*)$/), note = p.match(/^\*([^*][\s\S]*)\*$/);
+    return h ? { text: h[1], head: true } : note ? { text: note[1], note: true } : { text: p };
   });
 });
 const playing = i => {   // the paragraph being heard right now
@@ -88,6 +91,9 @@ const playing = i => {   // the paragraph being heard right now
 // Speaker labels ("Speaker 1", or a name you gave them): a colour per person, and a form to rename them.
 const speakerList = computed(() => (parts.value || []).reduce((a, p) => (p.who && !a.includes(p.who) ? [...a, p.who] : a), []));
 const hue = who => (speakerList.value.indexOf(who) * 67 + 210) % 360;
+// A long recording can come out with hundreds of "speakers": show a few until asked for the rest.
+const FEW = 12, allSpeakers = ref(false);
+const shownSpeakers = computed(() => allSpeakers.value ? speakerList.value : speakerList.value.slice(0, FEW));
 const speakerState = computed(() => d.value && d.value.audio ? d.value.audio.speakers : "");
 function startRename() { names.value = Object.fromEntries(speakerList.value.map(w => [w, w])); renaming.value = true; }
 async function saveNames() {
@@ -194,6 +200,7 @@ async function del() {
       </div>
     </div>
 
+    <div v-if="parts && !audioUrl" class="meta" style="margin:0 0 8px">No recording is kept with this transcript, so there is nothing to play.</div>
     <div v-if="audioUrl" class="audiobar">
       <audio ref="player" :src="audioUrl" controls preload="metadata" @timeupdate="now = $event.target.currentTime"></audio>
       <a :href="audioUrl" download class="meta" style="white-space:nowrap">⬇ audio</a>
@@ -204,19 +211,24 @@ async function del() {
     <div v-else-if="speakerState === 'single'" class="meta" style="margin:0 0 8px">Only one voice was found, so there are no speaker labels.</div>
     <div v-if="speakerList.length" class="meta" style="margin:0 0 8px">
       <template v-if="!renaming">
-        <span v-for="w in speakerList" :key="w" class="spk" :style="{ '--h': hue(w) }">{{ w }}</span>
+        <span v-for="w in shownSpeakers" :key="w" class="spk" :style="{ '--h': hue(w) }">{{ w }}</span>
+        <button v-if="speakerList.length > FEW" class="mini" style="margin-left:6px" @click="allSpeakers = !allSpeakers">{{ allSpeakers ? "Show fewer" : "Show all " + speakerList.length }}</button>
         <button class="mini" style="margin-left:6px" @click="startRename">✎ Rename speakers</button>
         <div style="margin-top:4px">Labels are a best guess from the voices; they can be wrong when people talk over each other or sound alike.</div>
       </template>
-      <form v-else class="flex gap-1.5 items-center flex-wrap" @submit.prevent="saveNames">
-        <label v-for="w in speakerList" :key="w" class="flex items-center gap-1.5" style="font-size:0.75rem">{{ w }} →
-          <input v-model="names[w]" style="width:9em" maxlength="40" /></label>
-        <button class="pri" :disabled="renameBusy">Save</button><button type="button" class="ghost" @click="renaming = false">Cancel</button>
+      <form v-else @submit.prevent="saveNames">
+        <div class="flex gap-1.5 items-center flex-wrap" style="max-height:40vh;overflow-y:auto;margin-bottom:6px">
+          <label v-for="w in speakerList" :key="w" class="flex items-center gap-1.5" style="font-size:0.75rem">{{ w }} →
+            <input v-model="names[w]" style="width:9em" maxlength="40" /></label>
+        </div>
+        <div class="flex gap-1.5"><button class="pri" :disabled="renameBusy">Save</button><button type="button" class="ghost" @click="renaming = false">Cancel</button></div>
       </form>
     </div>
     <div v-if="parts && !editing" class="docbody tx">
       <template v-for="(p, i) in parts" :key="i">
-        <p v-if="p.sec !== undefined" class="txp" :class="{ now: playing(i) }"><button class="ts" :title="'Play from ' + p.t" @click="jump(p.sec)">▶ {{ p.t }}</button> <b v-if="p.who" class="spk" :style="{ '--h': hue(p.who) }">{{ p.who }}</b> {{ p.text }}</p>
+        <p v-if="p.sec !== undefined" class="txp" :class="{ now: audioUrl && playing(i) }"><button v-if="audioUrl" class="ts" :title="'Play from ' + p.t" @click="jump(p.sec)">▶ {{ p.t }}</button><span v-else class="meta" style="display:inline">{{ p.t }}</span> <b v-if="p.who" class="spk" :style="{ '--h': hue(p.who) }">{{ p.who }}</b> {{ p.text }}</p>
+        <p v-else-if="p.head" class="txp"><b>{{ p.text }}</b></p>
+        <p v-else-if="p.note" class="txp meta">{{ p.text }}</p>
         <p v-else class="txp plain">{{ p.text }}</p>
       </template>
     </div>

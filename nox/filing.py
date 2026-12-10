@@ -188,6 +188,36 @@ def saved(ws, topic, name, body, is_new, label="local-only"):
         return None
 
 
+def source_of(ws, path):
+    """The meeting document a file in the Files folder is a copy of (its Word copy or its recording), as {"topic", "name"}, else None.
+    The app opens that document instead, so a meeting looks the same wherever you open it. A Word copy you changed yourself is
+    not matched: it is opened as the file it now is."""
+    try:
+        p = Path(path).resolve()
+        if _drop_root() is None or dropbox.path().resolve() not in p.parents or not p.is_file():
+            return None
+        rel = dropbox.rel_of(p)
+        rec = _load(ws)
+        digest = _sha(p.read_bytes()) if p.suffix.lower() == ".docx" else None
+        found = None
+        for key, v in rec.items():
+            audio = key.startswith("audio:")
+            if digest is None:
+                hit = audio and v["path"] == rel
+            else:
+                hit = not audio and v.get("sha") == digest
+            if hit:
+                found = key[6:] if audio else key
+                if v["path"] == rel:
+                    break            # the record for this very file wins over another with the same text
+        if not found:
+            return None
+        topic, _, name = found.rpartition("/")
+        return {"topic": topic, "name": name} if topic and is_meeting_doc(name) else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def file_label(path, otherwise):
     """The privacy label of a file used in chat: a local-only copy in the Files folder stays local-only whatever topic it is asked in."""
     try:
