@@ -148,6 +148,7 @@ onMounted(() => api("/api/nox/rules").then(r => { rulesCount.value = r.rules; })
 async function savePersona(key, value) {
   try { await api("/api/settings/set", { [key]: value }); await reload(); } catch (e) { notify(e.message); }
 }
+const cloudAutoEnds = computed(() => new Date(Date.now() + ((s.value && s.value.cloud_auto_left) || 0) * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
 async function set(key, value, el) {
   try { await api("/api/settings/set", { [key]: value }); await reload(); } catch (e) { notify(e.message); if (el) el.checked = !el.checked; }
 }
@@ -565,7 +566,7 @@ const status = computed(() => ({
     <template v-else-if="page.id === 'cloud'">
       <h3 id="set-cloudlog" class="sh">Cloud: what has left this laptop</h3>
       <div class="topic" style="padding:12px 14px">
-        <div class="meta" style="margin:0 0 6px">The Cloud switch in the message box is off by default. With it on, every send shows you the exact text first and needs your approval (unless you allow sending without asking, below), and is only possible for topics and documents marked cloud-allowed. Every send is written to a log, with a copy of the exact text.</div>
+        <div class="meta" style="margin:0 0 6px">The Cloud switch in the message box is off by default. With it on, every send shows you the exact text first and needs your approval (unless you allow sending without asking for a while, below), and is only possible for topics and documents marked cloud-allowed. Every send is written to a log, with a copy of the exact text.</div>
         <div class="meta" style="margin:0 0 6px">Claude: {{ claude ? (claude.logged_in ? "signed in" : claude.installed ? "not signed in (run `claude auth login` in Ubuntu)" : "not installed") : "checking…" }}</div>
         <button class="mini" @click="toggleLog">{{ logText === null ? "Show the cloud log" : "Hide the cloud log" }}</button>
         <pre v-if="logText !== null" style="white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:12px/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0 0">{{ logText || "Nothing has been sent yet." }}</pre>
@@ -575,11 +576,16 @@ const status = computed(() => ({
       <div v-if="!s" class="meta">Loading…</div>
       <div v-else class="topic" style="padding:12px 14px">
         <div class="meta" style="margin:0 0 8px">Used for cloud sends (the Cloud switch) and for “Ask Claude Code instead”. These choices set the model and how hard it thinks.</div>
-        <label style="display:flex;gap:10px;align-items:center;margin:0 0 4px">
-          <input type="checkbox" :checked="s.cloud_auto" style="width:22px;height:22px;flex:none" @change="set('cloud_auto', $event.target.checked, $event.target)" />
-          <span>Send to Claude without asking</span>
+        <label style="display:block;margin:0 0 4px">Send to Claude without asking
+          <select style="width:100%;margin-top:4px" :value="s.cloud_auto_left > 0 ? 'on' : 0" @change="set('cloud_auto_minutes', Number($event.target.value))">
+            <option v-if="s.cloud_auto_left > 0" value="on" disabled>On until {{ cloudAutoEnds }}</option>
+            <option :value="0">Off (ask every time)</option>
+            <option :value="15">For 15 minutes</option>
+            <option :value="60">For 1 hour</option>
+            <option :value="480">For 8 hours</option>
+          </select>
         </label>
-        <div class="meta" style="margin:0 0 10px">When on, and the Cloud switch is on, messages go straight to Claude with no preview. Local-only topics and documents are still never sent, you are still asked if the text looks like it holds a password or key, and every send is still logged.</div>
+        <div class="meta" style="margin:0 0 10px">Until the time is up, with the Cloud switch on, messages go straight to Claude with no preview. Local-only topics and documents are still never sent, you are still asked if the text looks like it holds a password or key, and every send is still logged.</div>
         <div class="row2">
           <label style="display:block;font-size:12px;color:var(--mute)">Model
             <select style="width:100%;margin-top:4px" :value="s.claude_model" @change="set('claude_model', $event.target.value)">

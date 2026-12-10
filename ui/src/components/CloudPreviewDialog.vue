@@ -10,13 +10,14 @@ const ui = useUi();
 const dlg = ref(null);
 const pv = ui.cloudPreview.pv;
 const showText = ref(false);
-const always = ref(false);      // "don't ask again": saved only when this one is approved
+const allow = ref(false);       // "don't ask again for a while": saved only when this one is approved
+const minutes = ref(60);
 let answered = false;
 
 onMounted(() => dlg.value.showModal());
 function finish(ok) { if (answered) return; answered = true; dlg.value && dlg.value.close(); ui.answerCloud(ok); }
 async function send() {
-  if (always.value) { try { await api("/api/settings/set", { cloud_auto: true }); await app.loadSettings(); } catch (e) { /* this one still sends; it will ask again next time */ } }
+  if (allow.value) { try { await api("/api/settings/set", { cloud_auto_minutes: minutes.value }); await app.loadSettings(); } catch (e) { /* this one still sends; it will ask again next time */ } }
   finish(true);
 }
 // A blocked request can often be fixed by marking the topic cloud-allowed.
@@ -59,8 +60,13 @@ const labelPill = l => l === "cloud-allowed" ? "☁ cloud-allowed" : "🔒 local
     </template>
     <template v-else>
       <label v-if="!pv.warnings.length" class="meta" style="display:flex;gap:8px;align-items:center;margin:0 0 10px">
-        <input v-model="always" type="checkbox" style="width:20px;height:20px;flex:none" />
-        <span>Don't ask again. You can turn this back on in Settings, under Cloud.</span>
+        <input v-model="allow" type="checkbox" style="width:20px;height:20px;flex:none" />
+        <span>Don't ask again for</span>
+        <select v-model.number="minutes" aria-label="For how long" style="width:auto" @change="allow = true">
+          <option :value="15">15 minutes</option>
+          <option :value="60">1 hour</option>
+          <option :value="480">8 hours</option>
+        </select>
       </label>
       <button class="pri w-full mb-1.5" @click="send">Yes, send to the cloud</button>
       <button class="ghost w-full" @click="finish(false)">No, keep it local</button>

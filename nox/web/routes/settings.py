@@ -1,5 +1,6 @@
 """Settings, backup, scheduled jobs, and "is everything running"."""
 import threading
+import time
 from pathlib import Path
 
 from ... import claude_code, files, jobs, noxactions, noxrules, persona, server, stt, topics_admin, workspace
@@ -32,7 +33,8 @@ def settings():
         except (OSError, IndexError):
             pass
         added = [f["path"] for f in s["folders"]]
-        return {**s, "suggestions": [x for x in files.suggestions() if x not in added],
+        return {**s, "cloud_auto_left": max(0, int(s.get("cloud_auto_until", 0) - time.time())),     # seconds, by the laptop's clock
+                "suggestions": [x for x in files.suggestions() if x not in added],
                 "data_dir": str(server.DATA), "last_backup": last_backup, "version": "Stage 2",
                 "word_available": files.word.available(),
                 "upload_dir": str(files.upload_dir()), "upload_default": str(files.default_upload_dir()),
@@ -56,7 +58,10 @@ def set_upload_folder(body: Body):
 
 
 # settings that are simply on or off
-SWITCHES = ("ask_overwrite", "track_changes", "speaker_labels", "live_transcribe", "keep_recordings", "auto_tasks", "persona_enabled", "cloud_auto")
+SWITCHES = ("ask_overwrite", "track_changes", "speaker_labels", "live_transcribe", "keep_recordings", "auto_tasks", "persona_enabled")
+
+# how long "send to Claude without asking" can be allowed for, in minutes (0: off). There is no permanent choice.
+CLOUD_AUTO_MINUTES = (0, 15, 60, 480)
 
 
 @router.post("/settings/set")
@@ -76,6 +81,9 @@ def change_settings(body: Body):
     for key, choices in allowed.items():
         if body.get(key) in choices:
             s[key] = body[key]
+    minutes = body.get("cloud_auto_minutes")
+    if minutes in CLOUD_AUTO_MINUTES:
+        s["cloud_auto_until"] = int(time.time()) + minutes * 60 if minutes else 0
     for key in SWITCHES:
         if key in body:
             s[key] = bool(body[key])

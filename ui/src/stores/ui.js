@@ -16,12 +16,12 @@ export const useUi = defineStore("ui", () => {
   const noxHistory = ref(false);  // Nox-first menu "History": the Nox screen opens on its list of saved conversations
   const cloudPreview = ref(null); // { pv, resolve }: the cloud gate's preview-and-approve dialog
 
-  // Shows exactly what would leave; resolves true only if the user approves it. With "send without asking" on (Settings, off by default)
+  // Shows exactly what would leave; resolves true only if the user approves it. While "send without asking" is running (a time limit, off by default)
   // it is approved straight away, except when it is blocked or the text looks like it holds a password or key.
   async function askCloud(pv) {
     if (!pv.blocked && !pv.warnings.length) {
       const app = useApp();
-      try { if ((await app.loadSettings()).cloud_auto) return true; } catch (e) { /* can't tell: ask */ }
+      try { if ((await app.loadSettings()).cloud_auto_left > 0) return true; } catch (e) { /* can't tell: ask */ }
     }
     return new Promise(resolve => { cloudPreview.value = { pv, resolve }; });
   }
