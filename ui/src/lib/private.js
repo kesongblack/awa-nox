@@ -3,9 +3,9 @@
 import { api } from "../api";
 
 // Capitals, punctuation, curly or straight apostrophes and stretched letters ("limitttt") make no difference.
-const plain = s => String(s || "").toLowerCase().replace(/['’‘]/g, "").replace(/(\p{L})\1{2,}/gu, "$1").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const plain = s => String(s || "").toLowerCase().replace(/['’‘]/g, "").replace(/(\p{L})\1+/gu, "$1").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // Little words that may surround a phrase ("oh, but I really think ... though"). Anything else means it is an ordinary message.
-const FILLER = new Set("nox hey hi ok okay oh ah ugh hmm huh man but and so just really actually honestly seriously think i feel like now already again today tonight rn though tho lol kinda totally".split(" "));
+const FILLER = new Set("nox hey hi ok okay oh ah ugh hmm huh man but and so just really actually honestly seriously think i feel like now already again today tonight rn though tho lol kinda totally haha hahaha hehe huhu uy pls bro bestie na po".split(" ").map(plain));
 export const matches = (text, phrases) => {
   const words = plain(text).split(" ");
   return phrases.some(p => {
