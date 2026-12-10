@@ -15,9 +15,17 @@ export const matches = (text, phrases) => {
   });
 };
 
-let known = [];
-export async function opensPrivate(text) {
-  if (String(text || "").length > 200) return false;
-  try { known = (await api("/api/venting/phrases")).phrases; } catch (e) { /* keep the last list read */ }
-  return matches(text, known);
+// The story chat is its own app on the same laptop (its own port, PIN and storage); Nox only knows how to open it.
+const storyUrl = () => (location.hostname === "localhost" ? "http://localhost:8798/" : `https://${location.hostname}:8450/`);
+export const openStoryChat = () => location.assign(storyUrl());
+
+let known = [], story = [];
+// "private", "story", or "" for an ordinary message.
+export async function secretPhrase(text) {
+  if (String(text || "").length > 200) return "";
+  try {
+    const r = await api("/api/venting/phrases");
+    known = r.phrases; story = r.story || [];
+  } catch (e) { /* keep the last lists read */ }
+  return matches(text, known) ? "private" : matches(text, story) ? "story" : "";
 }

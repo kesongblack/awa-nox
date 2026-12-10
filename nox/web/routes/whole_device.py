@@ -29,7 +29,7 @@ def all_view():
 
 @router.get("/venting/phrases")
 def venting_phrases():
-    return {"phrases": phrases.private_phrases(server.DATA)}
+    return {"phrases": phrases.private_phrases(server.DATA), "story": phrases.story_phrases(server.DATA)}
 
 
 @router.get("/venting/history")

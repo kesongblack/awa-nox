@@ -10,7 +10,7 @@ import { useUi } from "../stores/ui";
 import NoxIcon from "./NoxIcon.vue";
 import TalkScreen from "./TalkScreen.vue";
 import IconSend from "./IconSend.vue";
-import { opensPrivate } from "../lib/private";
+import { secretPhrase, openStoryChat } from "../lib/private";
 import IconSpeaker from "./IconSpeaker.vue";
 import CloudSwitch from "./CloudSwitch.vue";
 import ModelPicker from "./ModelPicker.vue";
@@ -135,7 +135,8 @@ async function sendCloud(t) {
 async function send() {
   const t = text.value.trim();
   if (!t || busy.value) return;
-  if (await opensPrivate(t)) { text.value = ""; hint.value = ""; if (!props.home) open.value = false; app.goTab("venting"); return; }
+  const secret = await secretPhrase(t);
+  if (secret) { text.value = ""; hint.value = ""; if (!props.home) open.value = false; if (secret === "story") openStoryChat(); else app.goTab("venting"); return; }
   const ans = cardAnswer(t);
   if (ans && liveCardId()) {            // "go" / "yes" / "no" to the card on screen: the card runs it (same as its buttons); no model reply
     text.value = ""; hint.value = "";

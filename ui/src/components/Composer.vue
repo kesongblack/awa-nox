@@ -8,7 +8,7 @@ import { useApp } from "../stores/app";
 import { useChat } from "../stores/chat";
 import { useUi } from "../stores/ui";
 import IconSend from "./IconSend.vue";
-import { opensPrivate } from "../lib/private";
+import { secretPhrase, openStoryChat } from "../lib/private";
 import IconSpeaker from "./IconSpeaker.vue";
 import CloudSwitch from "./CloudSwitch.vue";
 import ModelPicker from "./ModelPicker.vue";
@@ -205,7 +205,8 @@ function grow() { const e = ta.value; if (!e) return; const lo = roomy() ? 104 :
 // Sends one message. With Cloud on, the chat store first shows the preview and waits for your approval; if you decline,
 // it answers false and the text stays in the box.
 async function go(t, doc, after) {
-  if (!doc && (await opensPrivate(t))) { text.value = ""; nextTick(grow); app.goTab("venting"); return; }
+  const secret = doc ? "" : await secretPhrase(t);
+  if (secret) { text.value = ""; nextTick(grow); if (secret === "story") openStoryChat(); else app.goTab("venting"); return; }
   const ok = await chat.sendChat(t, doc, { speak: app.voiceMode });
   if (ok === false) return;
   text.value = ""; nextTick(grow);
