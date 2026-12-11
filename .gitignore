@@ -34,3 +34,7 @@ static-legacy/
 
 # FastAPI and uvicorn, installed into the project (see requirements.txt)
 weblib/
+
+# Vesper keeps her PIN and stories in ~/storychat; never commit them
+vesper/pin.json
+vesper/data/

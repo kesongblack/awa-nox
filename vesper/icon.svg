@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 40 40">
+  <style>@media (prefers-color-scheme: light) { [fill="#12344d"].bg { fill: #d6ecfa } [fill="#7cc7ee"] { fill: #45a8dc } [fill="#ffe08a"] { fill: #e8a200 } }</style>
+  <rect class="bg" width="40" height="40" fill="#12344d"/>
+  <!-- little stars -->
+  <path fill="#ffe08a" d="M7 8l.6 1.6 1.6.6-1.6.6L7 12.4l-.6-1.6-1.6-.6 1.6-.6z"/>
+  <path fill="#ffe08a" d="M34 29l.45 1.15 1.15.45-1.15.45L34 32.2l-.45-1.15-1.15-.45 1.15-.45z"/>
+  <circle cx="33.5" cy="9" r=".6" fill="#ffe08a"/>
+  <circle cx="6.5" cy="27" r=".5" fill="#ffe08a"/>
+  <g transform="translate(4 5)">
+    <!-- same silhouette as her sister Nox -->
+    <path fill="#7cc7ee" d="M5.500 3.500L11 7.700L21 7.700L26.500 3.500L26.500 14.700C26.500 22.300 21.900 28.500 16 28.500C10.100 28.500 5.500 22.300 5.500 14.700Z"/>
+    <!-- crescent moon between the ear tufts -->
+    <path fill="#ffe08a" d="M16.900 1.200C14.600 1.100 12.900 2.700 12.900 4.700C12.900 6.700 14.600 8.300 16.900 8.200C15.600 7.500 14.900 6.200 14.900 4.700C14.900 3.200 15.600 1.900 16.900 1.200Z"/>
+    <!-- wide open eyes, where Nox keeps hers half shut -->
+    <circle cx="11.500" cy="14" r="4.400" fill="#f4fbff"/>
+    <circle cx="20.500" cy="14" r="4.400" fill="#f4fbff"/>
+    <circle cx="11.900" cy="14.300" r="2.400" fill="#12344d"/>
+    <circle cx="20.100" cy="14.300" r="2.400" fill="#12344d"/>
+    <circle cx="12.800" cy="13.300" r=".85" fill="#ffffff"/>
+    <circle cx="21" cy="13.300" r=".85" fill="#ffffff"/>
+    <circle cx="11.100" cy="15.400" r=".4" fill="#ffffff"/>
+    <circle cx="19.300" cy="15.400" r=".4" fill="#ffffff"/>
+    <!-- lashes -->
+    <path fill="none" stroke="#12344d" stroke-width=".8" stroke-linecap="round" d="M7.700 11.700L6.300 10.600M8.700 10.500L7.800 9.100M24.300 11.700L25.700 10.600M23.300 10.500L24.200 9.100"/>
+    <!-- blush, beak, chest feathers -->
+    <ellipse cx="8.800" cy="19.600" rx="1.500" ry=".9" fill="#f59bb0"/>
+    <ellipse cx="23.200" cy="19.600" rx="1.500" ry=".9" fill="#f59bb0"/>
+    <path fill="#f6b04a" d="M14.400 18.600L17.600 18.600L16 21.600Z"/>
+    <path fill="none" stroke="#f4fbff" stroke-width="1.200" stroke-linecap="round" d="M12.500 25.200L13.700 23.800L14.900 25.200M17.100 25.200L18.300 23.800L19.500 25.200"/>
+  </g>
+</svg>

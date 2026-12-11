@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Vesper</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#13232f" media="(prefers-color-scheme: dark)">
+<style>
+:root{color-scheme:light dark;--bg:#eef7fd;--card:#fff;--ink:#1f3442;--mute:#5f7788;--line:#d3e7f3;--accent:#1479b0;--on:#fff;--hi:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1821;--card:#13232f;--ink:#e3f1f9;--mute:#8fa9ba;--line:#23394a;--accent:#7cc7ee;--on:#082132;--hi:#ff8a80}}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.4 system-ui,sans-serif}
+button{font:inherit;font-size:.8333rem;color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+select option{background:var(--card);color:var(--ink)}
+button.pri{background:var(--accent);color:var(--on);border:0;border-radius:8px;padding:8px 14px;font-size:1rem}
+button.ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:1rem}
+.mini{font-size:.8125rem;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:none}
+.mini.del{color:var(--hi)}
+#app{height:100dvh;display:flex;flex-direction:column}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:8px}
+.convbtn{flex:1;min-width:0;padding:8px 12px;background:var(--card);border-radius:99px;text-overflow:ellipsis}
+.hbtn{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:-4px 0;background:none;border:0;border-radius:50%;color:var(--mute);padding:0;flex:none}
+.hbtn:active{background:var(--bg)}
+.owl{width:34px;height:34px;border-radius:50%;flex:none;margin:-2px 0}
+.owl.big{width:96px;height:96px;margin:0 auto 12px;display:block}
+.lock h2{margin:0}
+#log{flex:1;overflow-y:auto;width:100%;max-width:760px;margin:0 auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.msg{padding:9px 12px;border-radius:12px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;flex:none}
+.msg.user{align-self:flex-end;background:var(--accent);color:var(--on)}
+.msg.assistant{align-self:flex-start;background:var(--card);border:1px solid var(--line)}
+.empty{color:var(--mute);text-align:center;padding:30px 10px;margin:auto}
+footer{width:100%;max-width:760px;margin:0 auto;padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+.err{color:var(--hi);font-size:.875rem;padding:6px 8px}
+.err:empty{display:none}
+.chatin{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 10px 8px;box-shadow:0 2px 12px #0002;display:flex;flex-direction:column;gap:8px}
+.chatin textarea{width:100%;resize:none;height:44px;max-height:150px;line-height:1.3;border:0;background:transparent;padding:6px 8px;outline:none}
+.crow{display:flex;gap:8px;align-items:center}
+.crow>button,.crow>select{height:40px;border:0;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.crow>button{width:40px;flex:none;padding:0;border-radius:50%;display:grid;place-items:center}
+.crow>select{flex:0 1 auto;min-width:0;margin-right:auto;field-sizing:content;max-width:13rem;border-radius:99px;padding:0 14px;font-size:.8125rem;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;text-overflow:ellipsis}
+.crow>.voicesw{color:var(--mute)}
+.crow>.voicesw.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.crow>.micbtn.on{background:#e5484d;color:#fff;animation:recpulse 1.2s infinite}
+.crow>.micbtn.busy{opacity:.6}
+.crow>.go{background:var(--accent);color:var(--on)}
+@keyframes recpulse{50%{box-shadow:0 0 0 6px #e5484d33}}
+.note{color:var(--mute);font-size:.75rem;padding:4px 10px}
+.note:empty{display:none}
+.again{display:flex;gap:6px;flex:none}
+.again button{color:var(--mute)}
+header h1{font-size:1.125rem;margin:0;flex:1}
+#set{flex:1;overflow-y:auto;width:100%;max-width:760px;margin:0 auto;padding:10px 12px 40px}
+.setsearch{width:100%;margin-bottom:10px}
+.topic{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.pad{padding:12px 14px}
+.setrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-size:1rem;background:none;border:0;border-bottom:1px solid var(--line);padding:13px 14px;min-height:60px}
+.setrow:last-child{border-bottom:0}
+.setrow:active,.setrow:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.seticon{font-size:1.375rem;width:28px;text-align:center;flex:none}
+.setmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.setmain b{font-weight:600}
+.meta{font-size:.75rem;color:var(--mute)}
+.setgo{font-size:1.375rem;color:var(--mute);flex:none}
+.sethead{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.sethead h2{font-size:1.125rem;margin:0;font-weight:600;flex:1;min-width:0}
+.sh{font-size:.875rem;margin:22px 0 6px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em;scroll-margin-top:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;font-size:.875rem;padding:8px 14px;border:0;background:none;color:var(--mute)}
+.seg button.on{background:var(--accent);color:var(--on)}
+.pad select,.pad textarea,.pad input[type=range]{width:100%}
+#bible{resize:vertical;margin-top:8px}
+.entry{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.entry>summary{cursor:pointer}
+.entry input:not([type=checkbox]),.entry textarea{width:100%;margin-top:6px}
+.entry .row{display:flex;gap:8px;margin-top:6px;align-items:center;justify-content:space-between;font-size:.875rem}
+.lock{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);padding:20px}
+.lock form{width:min(92vw,340px);text-align:center;display:flex;flex-direction:column;gap:12px}
+</style>
+</head>
+<body>
+<div id="lock" class="lock" hidden>
+  <form id="lockform">
+    <img src="/icon.svg" alt="" class="owl big">
+    <h2>Vesper</h2>
+    <div id="lockmsg"></div>
+    <input id="pin" type="password" autocomplete="off" placeholder="PIN">
+    <button class="pri">Open</button>
+    <div id="lockerr" class="err"></div>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <img src="/icon.svg" alt="" class="owl">
+    <h1 id="settitle" hidden>Settings</h1>
+    <select id="stories" class="convbtn" aria-label="Saved stories"></select>
+    <button id="fresh" class="hbtn" type="button" aria-label="New story" title="New story">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button id="gear" class="hbtn" type="button" aria-label="Settings" title="Settings">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+  <div id="log"></div>
+  <footer id="foot">
+    <div id="err" class="err"></div>
+    <div id="note" class="note"></div>
+    <div class="chatin">
+      <textarea id="text" rows="1" placeholder="Message Vesper…"></textarea>
+      <div class="crow">
+        <select id="model" aria-label="Model"></select>
+        <button id="voicesw" class="voicesw" type="button"></button>
+        <button id="mic" class="micbtn" type="button" aria-label="Speak" title="Speak"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+        <button id="send" class="go" type="button" aria-label="Send"></button>
+      </div>
+    </div>
+  </footer>
+
+  <main id="set" hidden>
+    <div id="sethome">
+      <button id="back" class="ghost" type="button" style="margin-bottom:10px">← Back</button>
+      <input id="setq" type="search" class="setsearch" placeholder="Search settings, e.g. codex, length, voice" aria-label="Search settings">
+      <div id="setlist" class="topic"></div>
+    </div>
+    <div id="setpage" hidden>
+      <div class="sethead"><button id="up" class="ghost" type="button">← Settings</button><h2 id="pagename"></h2></div>
+
+      <section data-page="story">
+        <h3 id="s-told" class="sh">How should your story be told?</h3>
+        <div class="topic pad">
+          <div class="meta">Read before every reply: the setting, the tone, and rules that always apply.</div>
+          <textarea id="bible" rows="9" placeholder="A rainy port town. Slow, moody pacing.&#10;Magic costs a memory."></textarea>
+        </div>
+        <h3 id="s-delete" class="sh">Delete</h3>
+        <div class="topic pad">
+          <div class="meta" style="margin-bottom:8px">Removes the story you have open, with its codex.</div>
+          <button id="del" class="mini del" type="button">Delete this story</button>
+        </div>
+      </section>
+
+      <section data-page="codex">
+        <h3 id="s-codex" class="sh">Entries</h3>
+        <div class="topic pad">
+          <div class="meta" style="margin-bottom:8px">Characters, places and things in this story. Each is read only when it's mentioned.</div>
+          <div id="codex"></div>
+          <button id="addentry" class="mini" type="button">Add entry</button>
+        </div>
+      </section>
+
+      <section data-page="replies">
+        <h3 id="s-length" class="sh">Reply length</h3>
+        <div class="topic pad">
+          <div id="length" class="seg" role="radiogroup" aria-label="Reply length">
+            <button type="button" role="radio" data-v="short">Short</button>
+            <button type="button" role="radio" data-v="medium">Medium</button>
+            <button type="button" role="radio" data-v="long">Long</button>
+          </div>
+          <div class="meta" style="margin-top:8px">Short is a few sentences, medium a paragraph or two, long lets the model run. Saved on this device only.</div>
+        </div>
+      </section>
+
+      <section data-page="voice">
+        <h3 id="s-voice" class="sh">Read-aloud voice</h3>
+        <div class="topic pad">
+          <div class="meta" style="margin-bottom:8px">Used when the speaker button is on. It all runs on the laptop.</div>
+          <select id="voice" aria-label="Voice"></select>
+          <label class="meta" style="display:block;margin-top:12px">Speed <span id="speedval"></span>
+            <input id="speed" type="range" min="0.6" max="1.6" step="0.1"></label>
+          <button id="testvoice" class="mini" type="button" style="margin-top:8px">Test the voice</button>
+          <div id="voiceerr" class="err"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ARROW = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+const STOP = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="12" height="12" rx="2"/></svg>';
+function grow() {
+  const t = $("text");
+  t.style.height = "44px";
+  t.style.height = Math.min(Math.max(t.scrollHeight, 44), 150) + "px";
+}
+let chat = [], current = newId(), list = [], codex = [];
+let running = null, queue = Promise.resolve(), typing = null;
+let length = localStorage.getItem("story.length") || "medium";
+let voiceOn = localStorage.getItem("story.voiceon") === "1";
+let micState = "idle", recorder = null;
+
+function newId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+}
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.json()).error);
+  return r.json();
+}
+// Saves are queued so an older one can never land after a newer one.
+function save() {
+  clearTimeout(typing);
+  typing = null;
+  if (!chat.length && !$("bible").value.trim() && !codex.length && !list.some(s => s.id === current)) return queue;
+  localStorage.setItem("story.current", current);
+  const body = { id: current, bible: $("bible").value, codex: codex.map(e => ({ ...e })), messages: chat.map(m => ({ ...m })) };
+  queue = queue.then(() => post("/api/story/save", body)).then(refresh)
+    .catch(() => { $("err").textContent = "Couldn't save the story. Reload the page and unlock again."; });
+  return queue;
+}
+async function refresh() {
+  const r = await fetch("/api/stories");
+  if (!r.ok) return;
+  list = (await r.json()).stories;
+  const options = list.map(s => new Option(s.title, s.id));
+  if (!list.some(s => s.id === current)) options.unshift(new Option("New story", current));
+  $("stories").replaceChildren(...options);
+  $("stories").value = current;
+  buttons();
+}
+async function openStory(id) {
+  const r = await fetch("/api/story/" + id);
+  if (!r.ok) return;
+  const s = await r.json();
+  current = s.id;
+  chat = s.messages;
+  $("bible").value = s.bible;
+  codex = s.codex || [];
+  drawCodex();
+  localStorage.setItem("story.current", current);
+  await refresh();
+  draw();
+}
+function blank() {
+  current = newId();
+  chat = [];
+  $("bible").value = "";
+  codex = [];
+  drawCodex();
+  $("err").textContent = "";
+}
+
+function later() {
+  clearTimeout(typing);
+  typing = setTimeout(save, 800);
+}
+function field(tag, entry, key, placeholder) {
+  const f = document.createElement(tag);
+  f.value = entry[key];
+  f.placeholder = placeholder;
+  f.oninput = () => { entry[key] = f.value; later(); };
+  return f;
+}
+function entryBox(entry, open) {
+  const box = document.createElement("details"), title = document.createElement("summary");
+  box.className = "entry";
+  box.open = open;
+  const label = () => entry.name.trim() || "New entry";
+  title.textContent = label();
+  const name = field("input", entry, "name", "Name, e.g. Mira");
+  name.addEventListener("input", () => { title.textContent = label(); });
+  const keys = field("input", entry, "keys", "Other words for it, separated by commas");
+  const text = field("textarea", entry, "text", "What the model should know");
+  text.rows = 4;
+  const row = document.createElement("div"), always = document.createElement("label"),
+        check = document.createElement("input"), remove = document.createElement("button");
+  row.className = "row";
+  check.type = "checkbox";
+  check.checked = entry.always;
+  check.onchange = () => { entry.always = check.checked; later(); };
+  always.append(check, " Always include");
+  remove.type = "button";
+  remove.className = "mini del";
+  remove.textContent = "Remove";
+  remove.onclick = () => {
+    if (!confirm("Remove " + label() + " from the codex?")) return;
+    codex.splice(codex.indexOf(entry), 1);
+    drawCodex();
+    save();
+  };
+  row.append(always, remove);
+  box.append(title, name, keys, text, row);
+  return box;
+}
+function drawCodex() {
+  $("codex").replaceChildren(...codex.map(e => entryBox(e, false)));
+}
+function bubble(m) {
+  const d = document.createElement("div");
+  d.className = "msg " + m.role;
+  d.textContent = m.content;
+  return d;
+}
+function draw() {
+  $("log").replaceChildren(...chat.map(bubble));
+  if (!chat.length) {
+    const h = document.createElement("div");
+    h.className = "empty";
+    h.textContent = "Hi, I’m Vesper. Set up your story with the gear, then start writing. The first reply can take a couple of minutes while the model loads.";
+    const owl = document.createElement("img");
+    owl.src = "/icon.svg";
+    owl.alt = "";
+    owl.className = "owl big";
+    h.prepend(owl);
+    $("log").append(h);
+  } else if (!running) {
+    const row = document.createElement("div");
+    row.className = "again";
+    for (const [label, fn] of [["↻ Redo", redo], ["↶ Undo", undo]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mini";
+      b.textContent = label;
+      b.onclick = fn;
+      row.append(b);
+    }
+    $("log").append(row);
+  }
+  $("log").scrollTop = $("log").scrollHeight;
+  buttons();
+}
+function buttons() {
+  $("send").innerHTML = running ? STOP : ARROW;
+  $("send").setAttribute("aria-label", running ? "Stop" : "Send");
+  $("fresh").disabled = $("stories").disabled = !!running || micState !== "idle";
+  $("mic").disabled = !!running || micState === "busy";
+  $("del").disabled = !!running || !list.some(s => s.id === current);
+}
+
+async function generate() {
+  $("err").textContent = "";
+  const sent = chat.slice();
+  const reply = { role: "assistant", content: "" };
+  chat.push(reply);
+  running = new AbortController();
+  const stop = running.signal;
+  draw();
+  const el = $("log").lastChild;
+  el.textContent = "…";
+  buttons();
+  let ok = false;
+  try {
+    const r = await fetch("/api/chat", { method: "POST", signal: running.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: $("model").value, length, bible: $("bible").value, codex, messages: sent }) });
+    if (r.status === 401) return start();
+    if (!r.ok) throw new Error((await r.json()).error);
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const atEnd = $("log").scrollHeight - $("log").scrollTop - $("log").clientHeight < 60;
+      reply.content += dec.decode(value, { stream: true });
+      el.textContent = reply.content;
+      if (atEnd) $("log").scrollTop = $("log").scrollHeight;
+    }
+    ok = true;
+  } catch (e) {
+    if (e.name !== "AbortError") $("err").textContent = e.message || "Something went wrong.";
+  } finally {
+    running = null;
+    if (!reply.content && chat[chat.length - 1] === reply) chat.pop();
+    save();
+    draw();
+    if (ok && !stop.aborted && voiceOn && reply.content) speak(reply.content);
+  }
+}
+
+function send() {
+  const t = $("text").value.trim();
+  if (!t || running) return;
+  stopSpeaking();
+  chat.push({ role: "user", content: t });
+  $("text").value = "";
+  grow();
+  localStorage.setItem("story.current", current);
+  save();
+  generate();
+}
+$("send").onclick = () => {
+  if (running) return running.abort();
+  unlockAudio();
+  send();
+};
+function redo() {
+  unlockAudio();
+  stopSpeaking();
+  if (chat[chat.length - 1]?.role === "assistant") chat.pop();
+  if (chat.length) generate();
+}
+function undo() {
+  stopSpeaking();
+  if (chat.pop()?.role === "assistant" && chat[chat.length - 1]?.role === "user") $("text").value = chat.pop().content;
+  grow();
+  save();
+  draw();
+}
+$("text").oninput = grow;
+
+// ---- read aloud (the laptop's own voice) ----
+let audio = null, playing = null, turn = 0;
+function unlockAudio() {          // phones only allow sound that was started by a tap
+  audio ||= new AudioContext();
+  audio.resume();
+}
+function stopSpeaking() {
+  turn++;
+  if (playing) { playing.stop(); playing = null; }
+}
+async function speak(text) {
+  stopSpeaking();
+  const mine = turn;
+  const plain = text.replace(/[*_#`>~]/g, " ").replace(/\s+/g, " ").trim();
+  const chunks = [];
+  for (const part of plain.match(/[^.!?]+[.!?]*["'”’)]*\s*/g) || [plain]) {
+    if (chunks.length && (chunks[chunks.length - 1] + part).length < 320) chunks[chunks.length - 1] += part;
+    else chunks.push(part);
+  }
+  try {
+    for (const c of chunks) {
+      const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: c, voice: $("voice").value, speed: $("speed").value }) });
+      if (!r.ok) throw new Error((await r.json()).error);
+      const sound = await audio.decodeAudioData(await r.arrayBuffer());
+      if (mine !== turn) return;
+      await new Promise(done => {
+        playing = audio.createBufferSource();
+        playing.buffer = sound;
+        playing.connect(audio.destination);
+        playing.onended = done;
+        playing.start();
+      });
+      if (mine !== turn) return;
+    }
+    playing = null;
+  } catch (e) {
+    $("err").textContent = $("voiceerr").textContent = e.message || "Couldn't play the audio.";
+  }
+}
+function drawVoice() {
+  $("voicesw").innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/>' +
+    (voiceOn ? '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>' : '<path d="m16 9.5 5 5m0-5-5 5"/>') + "</svg>";
+  $("voicesw").classList.toggle("on", voiceOn);
+  $("voicesw").setAttribute("aria-pressed", voiceOn);
+  $("voicesw").title = voiceOn ? "Voice on: replies are read aloud" : "Voice off";
+  $("voicesw").setAttribute("aria-label", $("voicesw").title);
+}
+$("voicesw").onclick = () => {
+  voiceOn = !voiceOn;
+  localStorage.setItem("story.voiceon", voiceOn ? "1" : "0");
+  if (voiceOn) unlockAudio(); else stopSpeaking();
+  drawVoice();
+};
+drawVoice();
+
+// ---- speaking instead of typing ----
+function micSet(state, note) {
+  micState = state;
+  $("mic").classList.toggle("on", state === "rec");
+  $("mic").classList.toggle("busy", state === "busy");
+  $("note").textContent = note || "";
+  buttons();
+}
+$("mic").onclick = async () => {
+  if (micState === "rec") return recorder.stop();
+  if (micState === "busy" || running) return;
+  unlockAudio();
+  stopSpeaking();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    $("err").textContent = "I can't use the microphone. Allow it for this page, then try again.";
+    return;
+  }
+  const parts = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = e => parts.push(e.data);
+  recorder.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(parts, { type: recorder.mimeType || "audio/webm" });
+    micSet("busy", "Turning that into text on the laptop…");
+    try {
+      const r = await fetch("/api/transcribe", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+      const out = await r.json();
+      if (!r.ok) throw new Error(out.error);
+      micSet("idle", out.text ? "" : "I didn't catch any speech.");
+      if (out.text) {
+        $("text").value = ($("text").value + " " + out.text).trim();
+        send();
+      }
+    } catch (e) {
+      micSet("idle");
+      $("err").textContent = e.message;
+    }
+  };
+  recorder.start();
+  $("err").textContent = "";
+  micSet("rec", "Listening… tap the mic again to send.");
+};
+
+// ---- settings: a list of categories, each opening its own page (like Nox's) ----
+const PAGES = [
+  { id: "story", icon: "📖", title: "Story", blurb: () => $("bible").value.trim() || "How should your story be told?" },
+  { id: "codex", icon: "📚", title: "Codex", blurb: () => codex.length ? codex.length + (codex.length === 1 ? " entry" : " entries") : "Characters, places and things" },
+  { id: "replies", icon: "✍️", title: "Replies", blurb: () => ({ short: "Short replies", medium: "Medium replies", long: "Long replies" })[length] },
+  { id: "voice", icon: "🎙", title: "Voice", blurb: () => "Read-aloud voice and speed" },
+];
+const SECTIONS = [
+  { page: "story", id: "s-told", title: "How should your story be told?", words: "bible setting tone rules instructions respond" },
+  { page: "story", id: "s-delete", title: "Delete this story", words: "delete remove erase" },
+  { page: "codex", id: "s-codex", title: "Codex entries", words: "characters places things lore facts names" },
+  { page: "replies", id: "s-length", title: "Reply length", words: "short medium long chatty" },
+  { page: "voice", id: "s-voice", title: "Read-aloud voice", words: "speed speak sound tts test" },
+];
+function row(icon, title, blurb, open) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "setrow";
+  b.innerHTML = '<span class="seticon"></span><span class="setmain"><b></b><span class="meta"></span></span><span class="setgo">›</span>';
+  const [i, main] = b.children;
+  if (icon) i.textContent = icon; else i.remove();
+  main.children[0].textContent = title;
+  main.children[1].textContent = blurb.length > 60 ? blurb.slice(0, 60) + "…" : blurb;
+  b.onclick = open;
+  return b;
+}
+function drawList() {
+  const words = $("setq").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = !words.length
+    ? PAGES.map(p => row(p.icon, p.title, p.blurb(), () => openPage(p.id)))
+    : SECTIONS.filter(x => words.every(w => (x.title + " " + x.words).toLowerCase().includes(w)))
+        .map(x => row("", x.title, "in " + PAGES.find(p => p.id === x.page).title, () => openPage(x.page, x.id)));
+  if (!rows.length) {
+    const none = document.createElement("div");
+    none.className = "meta pad";
+    none.textContent = "Nothing matches that.";
+    rows.push(none);
+  }
+  $("setlist").replaceChildren(...rows);
+}
+function openPage(id, anchor) {
+  const p = PAGES.find(x => x.id === id);
+  $("sethome").hidden = true;
+  $("setpage").hidden = false;
+  $("pagename").textContent = p.icon + " " + p.title;
+  for (const sec of document.querySelectorAll("[data-page]")) sec.hidden = sec.dataset.page !== id;
+  $("set").scrollTop = 0;
+  if (anchor) $(anchor).scrollIntoView({ block: "start" });
+}
+function showHome() {
+  if (typing) save();
+  $("setpage").hidden = true;
+  $("sethome").hidden = false;
+  drawList();
+}
+function showSettings(on) {
+  $("set").hidden = $("settitle").hidden = !on;
+  for (const id of ["log", "foot", "stories", "fresh", "gear"]) $(id).hidden = on;
+  if (on) { $("setq").value = ""; showHome(); }
+  else { if (typing) save(); draw(); }
+}
+$("gear").onclick = () => showSettings(true);
+$("back").onclick = () => showSettings(false);
+$("up").onclick = showHome;
+$("setq").oninput = drawList;
+function drawLength() {
+  for (const b of $("length").children) {
+    b.classList.toggle("on", b.dataset.v === length);
+    b.setAttribute("aria-checked", b.dataset.v === length);
+  }
+}
+for (const b of $("length").children) b.onclick = () => {
+  length = b.dataset.v;
+  localStorage.setItem("story.length", length);
+  drawLength();
+};
+drawLength();
+$("speed").value = localStorage.getItem("story.speed") || "1";
+$("speedval").textContent = $("speed").value + "×";
+$("speed").oninput = () => {
+  $("speedval").textContent = $("speed").value + "×";
+  localStorage.setItem("story.speed", $("speed").value);
+};
+$("voice").onchange = () => localStorage.setItem("story.voice", $("voice").value);
+$("testvoice").onclick = () => {
+  unlockAudio();
+  $("voiceerr").textContent = "";
+  speak("Hi, I'm Vesper. Shall we begin the story?");
+};
+async function loadVoices() {
+  const r = await fetch("/api/voices");
+  if (!r.ok) return;
+  const names = (await r.json()).voices;
+  $("voice").replaceChildren(...names.map(v => new Option(v, v)));
+  const want = localStorage.getItem("story.voice") || "af_heart";
+  if (names.includes(want)) $("voice").value = want;
+  if (!names.length) $("voiceerr").textContent = "The read-aloud voice isn't running on the laptop.";
+}
+$("fresh").onclick = async () => {
+  if (typing) await save();
+  blank();
+  await refresh();
+  draw();
+};
+$("stories").onchange = async () => {
+  const id = $("stories").value;
+  if (typing) await save();
+  openStory(id);
+};
+$("del").onclick = async () => {
+  if (!confirm("Delete this story for good?")) return;
+  clearTimeout(typing);
+  typing = null;
+  await queue;
+  await post("/api/story/delete", { id: current });
+  blank();
+  await refresh();
+  showSettings(false);
+};
+$("bible").oninput = later;
+$("addentry").onclick = () => {
+  const entry = { name: "", keys: "", text: "", always: false };
+  codex.push(entry);
+  $("codex").append(entryBox(entry, true));
+};
+drawCodex();
+$("model").onchange = () => localStorage.setItem("story.model", $("model").value);
+
+async function start() {
+  const s = await (await fetch("/api/status")).json();
+  $("lock").hidden = s.authed;
+  $("app").hidden = !s.authed;
+  if (!s.authed) {
+    stopSpeaking();
+    $("lockmsg").textContent = s.has_pin ? "Enter your PIN." : "Choose a PIN (at least 4 characters).";
+    return;
+  }
+  $("model").replaceChildren(...s.models.map(([id, label]) => new Option(label, id)));
+  const m = localStorage.getItem("story.model");
+  if (s.models.some(x => x[0] === m)) $("model").value = m;
+  loadVoices();
+  showSettings(false);
+  await refresh();
+  // A story started before stories were saved on the laptop: move it over once.
+  const oldChat = JSON.parse(localStorage.getItem("story.chat") || "[]"), oldBible = localStorage.getItem("story.bible") || "";
+  if (oldChat.length || oldBible) {
+    chat = oldChat;
+    $("bible").value = oldBible;
+    await save();
+    if (list.some(x => x.id === current)) { localStorage.removeItem("story.chat"); localStorage.removeItem("story.bible"); }
+    localStorage.setItem("story.current", current);
+  } else {
+    const last = localStorage.getItem("story.current");
+    if (list.some(x => x.id === last)) return openStory(last);
+  }
+  draw();
+}
+$("lockform").onsubmit = async e => {
+  e.preventDefault();
+  const r = await fetch("/api/unlock", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pin: $("pin").value }) });
+  $("lockerr").textContent = r.ok ? "" : (await r.json()).error;
+  $("pin").value = "";
+  if (r.ok) start();
+};
+start();
+</script>
+</body>
+</html>
